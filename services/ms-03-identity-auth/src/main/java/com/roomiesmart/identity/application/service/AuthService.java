@@ -2,6 +2,7 @@ package com.roomiesmart.identity.application.service;
 
 import com.roomiesmart.identity.domain.exception.AuthException;
 import com.roomiesmart.identity.domain.model.AuthTokens;
+import com.roomiesmart.identity.domain.model.PasswordPolicy;
 import com.roomiesmart.identity.domain.model.Role;
 import com.roomiesmart.identity.domain.model.TokenClaims;
 import com.roomiesmart.identity.domain.model.User;
@@ -34,6 +35,7 @@ public class AuthService implements AuthUseCase {
 
     @Override
     public AuthTokens register(String email, String rawPassword, String fullName, Role role) {
+        PasswordPolicy.validate(rawPassword);
         String normalizedEmail = normalizeEmail(email);
 
         if (userRepository.existsByEmail(normalizedEmail)) {

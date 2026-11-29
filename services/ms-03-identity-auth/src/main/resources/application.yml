@@ -4,6 +4,18 @@ server:
 spring:
   application:
     name: ms-03-identity-auth
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:roomiesmart_db}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:roomiesmart}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:localpassword123}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -25,6 +37,10 @@ resilience4j:
         slidingWindowSize: 10
         failureRateThreshold: 50
         waitDurationInOpenState: 10s
+      userRepository:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
   retry:
     instances:
       defaultService:
@@ -32,9 +48,16 @@ resilience4j:
         waitDuration: 1s
         enableExponentialBackoff: true
         exponentialBackoffMultiplier: 2
+      userRepository:
+        maxAttempts: 3
+        waitDuration: 500ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
   timelimiter:
     instances:
       defaultService:
+        timeoutDuration: 3s
+      userRepository:
         timeoutDuration: 3s
 security:
   jwt:

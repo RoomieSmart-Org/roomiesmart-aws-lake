@@ -15,9 +15,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<Map<String, Object>> handleAuthException(AuthException ex) {
-        HttpStatus status = "EMAIL_ALREADY_EXISTS".equals(ex.getCode())
-                ? HttpStatus.CONFLICT
-                : HttpStatus.UNAUTHORIZED;
+        HttpStatus status = switch (ex.getCode()) {
+            case "EMAIL_ALREADY_EXISTS" -> HttpStatus.CONFLICT;
+            case "INVALID_PASSWORD" -> HttpStatus.BAD_REQUEST;
+            case "SERVICE_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
+            default -> HttpStatus.UNAUTHORIZED;
+        };
 
         return ResponseEntity.status(status).body(Map.of(
                 "error", ex.getCode(),

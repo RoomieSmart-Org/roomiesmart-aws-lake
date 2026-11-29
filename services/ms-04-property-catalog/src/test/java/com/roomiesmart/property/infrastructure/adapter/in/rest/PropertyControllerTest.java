@@ -83,6 +83,29 @@ class PropertyControllerTest {
     }
 
     @Test
+    void tenantShouldReceiveForbiddenOnCreateUpdateAndDelete() {
+        UUID id = UUID.randomUUID();
+        AuthenticatedUser tenant = new AuthenticatedUser("tenant-1", "tenant@roomiesmart.com", "TENANT");
+        CreatePropertyRequest createRequest = new CreatePropertyRequest(
+                "Apartaestudio", "Luminoso", new BigDecimal("1300.00"),
+                "Bogota", "Calle 85 #12-30", 1, true
+        );
+        UpdatePropertyRequest updateRequest = new UpdatePropertyRequest(
+                "Nuevo titulo", "Nueva desc", new BigDecimal("1500.00"),
+                "Medellin", "Cra 10 #20-30", 2, true
+        );
+
+        var createEx = assertThrows(PropertyException.class, () -> controller.create(createRequest, tenant));
+        var updateEx = assertThrows(PropertyException.class, () -> controller.update(id, updateRequest, tenant));
+        var deleteEx = assertThrows(PropertyException.class, () -> controller.delete(id, tenant));
+
+        assertEquals("FORBIDDEN_OPERATION", createEx.getCode());
+        assertEquals("Solo los propietarios pueden publicar o administrar propiedades.", createEx.getMessage());
+        assertEquals("FORBIDDEN_OPERATION", updateEx.getCode());
+        assertEquals("FORBIDDEN_OPERATION", deleteEx.getCode());
+    }
+
+    @Test
     void updateAndDeleteShouldPassRequesterId() {
         UUID id = UUID.randomUUID();
         AuthenticatedUser user = new AuthenticatedUser("owner-1", "ana@roomiesmart.com", "LANDLORD");
