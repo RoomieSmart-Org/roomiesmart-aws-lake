@@ -7,6 +7,7 @@ import com.roomiesmart.identity.domain.model.Role;
 import com.roomiesmart.identity.domain.model.TokenClaims;
 import com.roomiesmart.identity.domain.model.User;
 import com.roomiesmart.identity.domain.port.in.AuthUseCase;
+import com.roomiesmart.identity.domain.port.out.LoginNotificationPort;
 import com.roomiesmart.identity.domain.port.out.PasswordEncoderPort;
 import com.roomiesmart.identity.domain.port.out.SessionStorePort;
 import com.roomiesmart.identity.domain.port.out.TokenProviderPort;
@@ -21,16 +22,19 @@ public class AuthService implements AuthUseCase {
     private final PasswordEncoderPort passwordEncoder;
     private final TokenProviderPort tokenProvider;
     private final SessionStorePort sessionStore;
+    private final LoginNotificationPort loginNotificationPort;
 
     public AuthService(
             UserRepositoryPort userRepository,
             PasswordEncoderPort passwordEncoder,
             TokenProviderPort tokenProvider,
-            SessionStorePort sessionStore) {
+            SessionStorePort sessionStore,
+            LoginNotificationPort loginNotificationPort) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.sessionStore = sessionStore;
+        this.loginNotificationPort = loginNotificationPort;
     }
 
     @Override
@@ -66,7 +70,9 @@ public class AuthService implements AuthUseCase {
             throw AuthException.invalidCredentials();
         }
 
-        return issueTokensAndPersistSession(user);
+        AuthTokens tokens = issueTokensAndPersistSession(user);
+        notifyLoginBestEffort(user);
+        return tokens;
     }
 
     @Override
@@ -102,6 +108,19 @@ public class AuthService implements AuthUseCase {
                 refreshToken,
                 tokenProvider.getAccessTokenExpirationSeconds()
         );
+    }
+
+    private void notifyLoginBestEffort(User user) {
+        try {
+            loginNotificationPort.notifyLogin(
+                    user.email(),
+                    user.fullName(),
+                    user.role().name(),
+                    Instant.now()
+            );
+        } catch (RuntimeException ignored) {
+            // La notificacion de login es asincrona/best-effort y nunca debe bloquear el acceso
+        }
     }
 
     private String normalizeEmail(String email) {

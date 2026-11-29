@@ -50,6 +50,7 @@ services:
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      N8N_LOGIN_WEBHOOK_URL: ${N8N_LOGIN_WEBHOOK_URL:-http://n8n:5678/webhook/login-alert}
     networks:
       - roomiesmart-net
 
@@ -86,9 +87,27 @@ services:
     networks:
       - roomiesmart-net
 
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: roomiesmart-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: America/Guayaquil
+      NODE_OPTIONS: --max-old-space-size=384
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - roomiesmart-net
+
 networks:
   roomiesmart-net:
     driver: bridge
 
 volumes:
   postgres_data:
+  n8n_data:

@@ -1,0 +1,10 @@
+  dev[m
+  feature/RS-10-ms03-auth-jwt-redis[m
+  feature/RS-15-ms04-property-catalog[m
+  feature/RS-6-ms03-scaffolding[m
+  feature/fe-auth-property-catalog[m
+  feature/infra-docker-nginx-deploy[m
+* [32mfeature/infra-terraform-aws[m
+  main[m
+  prod[m
+  qa[m
