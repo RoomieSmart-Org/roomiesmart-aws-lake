@@ -54,7 +54,7 @@ public class PropertyController {
     public ResponseEntity<PropertyResponse> create(
             @Valid @RequestBody CreatePropertyRequest request,
             @AuthenticationPrincipal AuthenticatedUser user) {
-        String ownerId = requireAuthenticatedUserId(user);
+        String ownerId = requirePropertyManagerUserId(user);
         Property created = propertyUseCase.createProperty(
                 request.title(),
                 request.description(),
@@ -73,7 +73,7 @@ public class PropertyController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePropertyRequest request,
             @AuthenticationPrincipal AuthenticatedUser user) {
-        String requesterId = requireAuthenticatedUserId(user);
+        String requesterId = requirePropertyManagerUserId(user);
         Property updated = propertyUseCase.updateProperty(
                 id,
                 request.title(),
@@ -92,14 +92,18 @@ public class PropertyController {
     public ResponseEntity<Void> delete(
             @PathVariable UUID id,
             @AuthenticationPrincipal AuthenticatedUser user) {
-        String requesterId = requireAuthenticatedUserId(user);
+        String requesterId = requirePropertyManagerUserId(user);
         propertyUseCase.deleteProperty(id, requesterId);
         return ResponseEntity.noContent().build();
     }
 
-    private String requireAuthenticatedUserId(AuthenticatedUser user) {
+    private String requirePropertyManagerUserId(AuthenticatedUser user) {
         if (user == null || user.userId() == null || user.userId().isBlank()) {
             throw PropertyException.unauthorized("Token Bearer valido requerido.");
+        }
+        String role = user.role() != null ? user.role().trim() : "";
+        if (!"LANDLORD".equalsIgnoreCase(role) && !"ADMIN".equalsIgnoreCase(role)) {
+            throw PropertyException.forbidden("Solo los propietarios pueden publicar o administrar propiedades.");
         }
         return user.userId();
     }

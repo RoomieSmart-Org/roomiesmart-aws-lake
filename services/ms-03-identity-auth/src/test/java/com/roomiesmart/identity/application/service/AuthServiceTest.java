@@ -74,6 +74,28 @@ class AuthServiceTest {
     }
 
     @Test
+    void registerShouldRejectWeakOrDisallowedPasswordBeforeSaving() {
+        var shortEx = assertThrows(AuthException.class, () ->
+                authService.register("ana@roomiesmart.com", "Aa1!", "Ana Perez", Role.TENANT));
+        assertEquals("INVALID_PASSWORD", shortEx.getCode());
+
+        var noSymbolEx = assertThrows(AuthException.class, () ->
+                authService.register("ana@roomiesmart.com", "Secret1234", "Ana Perez", Role.TENANT));
+        assertEquals("INVALID_PASSWORD", noSymbolEx.getCode());
+
+        var spaceEx = assertThrows(AuthException.class, () ->
+                authService.register("ana@roomiesmart.com", "Secret 123!", "Ana Perez", Role.TENANT));
+        assertEquals("INVALID_PASSWORD", spaceEx.getCode());
+
+        var disallowedCharEx = assertThrows(AuthException.class, () ->
+                authService.register("ana@roomiesmart.com", "Secret123<", "Ana Perez", Role.TENANT));
+        assertEquals("INVALID_PASSWORD", disallowedCharEx.getCode());
+
+        verify(userRepository, never()).existsByEmail(any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void loginShouldReturnTokensWhenCredentialsAreValid() {
         var existingUser = new User("u-1", "ana@roomiesmart.com", "$2a$10$hashed", "Ana", Role.LANDLORD, Instant.now());
         when(userRepository.findByEmail("ana@roomiesmart.com")).thenReturn(Optional.of(existingUser));

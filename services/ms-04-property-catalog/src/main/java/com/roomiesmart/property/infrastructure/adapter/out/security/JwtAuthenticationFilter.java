@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -36,7 +37,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7).trim();
             try {
                 AuthenticatedUser user = tokenValidatorPort.parseAndValidate(token);
-                String authority = "ROLE_" + user.role().toUpperCase();
+                String normalizedRole = user.role() != null ? user.role().trim().toUpperCase(Locale.ROOT) : "TENANT";
+                String authority = "ROLE_" + normalizedRole;
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         user,
                         null,

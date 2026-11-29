@@ -23,4 +23,12 @@ public class AuthException extends RuntimeException {
     public static AuthException invalidToken(String reason) {
         return new AuthException("INVALID_TOKEN", "Token inválido: " + reason);
     }
+
+    public static AuthException invalidPassword(String reason) {
+        return new AuthException("INVALID_PASSWORD", reason);
+    }
+
+    public static AuthException serviceUnavailable(String reason) {
+        return new AuthException("SERVICE_UNAVAILABLE", reason);
+    }
 }
