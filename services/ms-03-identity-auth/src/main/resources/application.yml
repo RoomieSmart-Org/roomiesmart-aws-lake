@@ -68,3 +68,8 @@ security:
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+
+n8n:
+  webhook:
+    login-url: ${N8N_LOGIN_WEBHOOK_URL:}
+
