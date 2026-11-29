@@ -1,0 +1,9 @@
+# Copiar a terraform.tfvars y reemplazar con los valores reales de tu cuenta AWS
+# Nunca subir terraform.tfvars ni archivos .pem al repositorio.
+
+aws_region       = "us-east-1"
+project_name     = "roomiesmart"
+environment      = "prod"
+instance_type    = "t3.small"
+key_name         = "roomiesmart-ec2-key"
+allowed_ssh_cidr = "0.0.0.0/0"
