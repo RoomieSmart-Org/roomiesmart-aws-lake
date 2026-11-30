@@ -32,3 +32,10 @@ variable "allowed_ssh_cidr" {
   type        = string
   default     = "0.0.0.0/0"
 }
+
+variable "iam_instance_profile" {
+  description = "Existing IAM Instance Profile attached to EC2 for AWS ECR pull and AWS SSM (default compatible with AWS Academy Learner Lab)"
+  type        = string
+  default     = "LabInstanceProfile"
+}
+

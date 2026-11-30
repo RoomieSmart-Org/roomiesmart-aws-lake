@@ -66,6 +66,7 @@ resource "aws_instance" "roomiesmart_server" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = var.instance_type
   key_name                    = var.key_name
+  iam_instance_profile        = var.iam_instance_profile
   vpc_security_group_ids      = [aws_security_group.roomiesmart_sg.id]
   associate_public_ip_address = true
   user_data                   = file("${path.module}/user_data.sh")
@@ -87,5 +88,8 @@ resource "aws_instance" "roomiesmart_server" {
     Project     = var.project_name
     Environment = var.environment
     ManagedBy   = "Terraform"
+  }
+  lifecycle {
+    ignore_changes = [ami, user_data]
   }
 }
