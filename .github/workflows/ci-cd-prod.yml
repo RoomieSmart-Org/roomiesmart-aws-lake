@@ -350,15 +350,15 @@ jobs:
           cat << EOF > ssm-params.json
           {
             "commands": [
-              "set -euxo pipefail",
+              "set -eu",
               "git config --global --add safe.directory ${EC2_APP_DIR}",
               "cd ${EC2_APP_DIR}",
               "git fetch --all",
               "git checkout ${DEPLOY_BRANCH}",
               "git pull --ff-only origin ${DEPLOY_BRANCH}",
               "aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}",
-              "grep -q '^ECR_REGISTRY=' .env.prod && sed -i 's|^ECR_REGISTRY=.*|ECR_REGISTRY=${ECR_REGISTRY}|' .env.prod || echo 'ECR_REGISTRY=${ECR_REGISTRY}' >> .env.prod",
-              "grep -q '^IMAGE_TAG=' .env.prod && sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG}|' .env.prod || echo 'IMAGE_TAG=${IMAGE_TAG}' >> .env.prod",
+              "if grep -q '^ECR_REGISTRY=' .env.prod; then sed -i 's|^ECR_REGISTRY=.*|ECR_REGISTRY=${ECR_REGISTRY}|' .env.prod; else echo 'ECR_REGISTRY=${ECR_REGISTRY}' >> .env.prod; fi",
+              "if grep -q '^IMAGE_TAG=' .env.prod; then sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG}|' .env.prod; else echo 'IMAGE_TAG=${IMAGE_TAG}' >> .env.prod; fi",
               "docker compose -f docker-compose.ecr.yml --env-file .env.prod pull",
               "docker compose -f docker-compose.ecr.yml --env-file .env.prod up -d --remove-orphans",
               "docker image prune -f"
