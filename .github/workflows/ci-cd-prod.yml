@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [ qa, prod, main ]
   push:
-    branches: [ prod, main ]
+    branches: [ qa, prod, main ]
   workflow_dispatch:
 
 concurrency:
@@ -253,14 +253,28 @@ jobs:
   build-and-push-ecr:
     name: CD - Build & Push to Amazon ECR
     needs: [unit-tests, functional-tests, e2e-tests, load-tests]
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       ecr_registry: ${{ steps.login-ecr.outputs.registry }}
       image_tag: ${{ github.sha }}
+      env_tag: ${{ steps.env-tag.outputs.env_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve environment tag
+        id: env-tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV_TAG="manual"
+          elif [ "${{ github.ref }}" = "refs/heads/qa" ]; then
+            ENV_TAG="qa"
+          else
+            ENV_TAG="prod"
+          fi
+          echo "env_tag=$ENV_TAG" >> "$GITHUB_OUTPUT"
+          echo "Resolved ENV_TAG=$ENV_TAG"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -278,33 +292,42 @@ jobs:
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
+          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
         run: |
           docker build -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$IMAGE_TAG" \
+                       -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$ENV_TAG" \
                        -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:latest" \
                        ./services/ms-03-identity-auth
           docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$ENV_TAG"
           docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:latest"
 
       - name: Build and push MS-04 Property Catalog image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
+          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
         run: |
           docker build -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$IMAGE_TAG" \
+                       -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$ENV_TAG" \
                        -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:latest" \
                        ./services/ms-04-property-catalog
           docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$ENV_TAG"
           docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:latest"
 
       - name: Build and push Nginx Gateway (Frontend) image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
+          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
         run: |
           docker build -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:$IMAGE_TAG" \
+                       -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:$ENV_TAG" \
                        -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:latest" \
                        ./frontend
           docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:$ENV_TAG"
           docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:latest"
 
   # ============================================================================
@@ -313,7 +336,7 @@ jobs:
   deploy-prod-ssm:
     name: CD - Deploy to EC2 via AWS SSM (No SSH)
     needs: build-and-push-ecr
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Check EC2_INSTANCE_ID secret
