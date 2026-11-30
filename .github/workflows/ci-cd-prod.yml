@@ -374,11 +374,12 @@ jobs:
           {
             "commands": [
               "set -eu",
-              "git config --global --add safe.directory ${EC2_APP_DIR}",
+              "export HOME=/root",
+              "export PATH=\"/snap/bin:/usr/local/bin:/usr/bin:/bin:\${PATH:-}\"",
               "cd ${EC2_APP_DIR}",
-              "git fetch --all",
-              "git checkout ${DEPLOY_BRANCH}",
-              "git pull --ff-only origin ${DEPLOY_BRANCH}",
+              "sudo -u ubuntu -H git fetch --all",
+              "sudo -u ubuntu -H git checkout ${DEPLOY_BRANCH}",
+              "sudo -u ubuntu -H git pull --ff-only origin ${DEPLOY_BRANCH}",
               "aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}",
               "if grep -q '^ECR_REGISTRY=' .env.prod; then sed -i 's|^ECR_REGISTRY=.*|ECR_REGISTRY=${ECR_REGISTRY}|' .env.prod; else echo 'ECR_REGISTRY=${ECR_REGISTRY}' >> .env.prod; fi",
               "if grep -q '^IMAGE_TAG=' .env.prod; then sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG}|' .env.prod; else echo 'IMAGE_TAG=${IMAGE_TAG}' >> .env.prod; fi",
