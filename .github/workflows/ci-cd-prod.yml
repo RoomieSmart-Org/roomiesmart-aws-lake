@@ -366,20 +366,27 @@ jobs:
           EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
           EC2_APP_DIR: ${{ secrets.EC2_APP_DIR || '/home/ubuntu/roomiesmart-aws-lake' }}
           AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
-          ECR_REGISTRY: ${{ needs.build-and-push-ecr.outputs.ecr_registry }}
-          IMAGE_TAG: ${{ needs.build-and-push-ecr.outputs.image_tag }}
+          IMAGE_TAG: ${{ github.sha }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
         run: |
+          AWS_REGION="${AWS_REGION:-us-east-1}"
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          test -n "$AWS_ACCOUNT_ID" && test -n "$ECR_REGISTRY" && test -n "$IMAGE_TAG"
+
           cat << EOF > ssm-params.json
           {
             "commands": [
               "set -eu",
               "export HOME=/root",
               "export PATH=\"/snap/bin:/usr/local/bin:/usr/bin:/bin:\${PATH:-}\"",
+              "git config --global --add safe.directory ${EC2_APP_DIR}",
               "cd ${EC2_APP_DIR}",
               "sudo -u ubuntu -H git fetch --all",
               "sudo -u ubuntu -H git checkout ${DEPLOY_BRANCH}",
               "sudo -u ubuntu -H git pull --ff-only origin ${DEPLOY_BRANCH}",
+              "export ECR_REGISTRY=\"${ECR_REGISTRY}\"",
+              "export IMAGE_TAG=\"${IMAGE_TAG}\"",
               "aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}",
               "if grep -q '^ECR_REGISTRY=' .env.prod; then sed -i 's|^ECR_REGISTRY=.*|ECR_REGISTRY=${ECR_REGISTRY}|' .env.prod; else echo 'ECR_REGISTRY=${ECR_REGISTRY}' >> .env.prod; fi",
               "if grep -q '^IMAGE_TAG=' .env.prod; then sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG}|' .env.prod; else echo 'IMAGE_TAG=${IMAGE_TAG}' >> .env.prod; fi",
