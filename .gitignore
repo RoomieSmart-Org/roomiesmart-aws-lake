@@ -18,9 +18,15 @@ override.tf
 .env
 .env.local
 .env.prod
+.env.ci
 .env.*.local
 *.pem
 *.key
+
+# Reportes y artefactos temporales de pruebas QA
+tests/load/summary.json
+tests/e2e/playwright-report/
+tests/e2e/test-results/
 
 # IDEs y Sistema Operativo
 .idea/
