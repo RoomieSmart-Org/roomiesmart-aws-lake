@@ -1,0 +1,107 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: roomiesmart-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roomiesmart-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: roomiesmart-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - roomiesmart-net
+
+  ms-03-identity-auth:
+    image: ${ECR_REGISTRY}/roomiesmart/ms-03-identity-auth:${IMAGE_TAG:-latest}
+    container_name: roomiesmart-ms-03
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      N8N_LOGIN_WEBHOOK_URL: ${N8N_LOGIN_WEBHOOK_URL:-http://n8n:5678/webhook/login-alert}
+    networks:
+      - roomiesmart-net
+
+  ms-04-property-catalog:
+    image: ${ECR_REGISTRY}/roomiesmart/ms-04-property-catalog:${IMAGE_TAG:-latest}
+    container_name: roomiesmart-ms-04
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+    networks:
+      - roomiesmart-net
+
+  nginx-gateway:
+    image: ${ECR_REGISTRY}/roomiesmart/nginx-gateway:${IMAGE_TAG:-latest}
+    container_name: roomiesmart-nginx-gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - ms-03-identity-auth
+      - ms-04-property-catalog
+    networks:
+      - roomiesmart-net
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: roomiesmart-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: America/Guayaquil
+      NODE_OPTIONS: --max-old-space-size=384
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - roomiesmart-net
+
+networks:
+  roomiesmart-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  n8n_data:
