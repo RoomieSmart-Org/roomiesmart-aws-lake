@@ -28,6 +28,13 @@ tests/load/summary.json
 tests/e2e/playwright-report/
 tests/e2e/test-results/
 
+# Clientes Desktop y Mobile
+clients/**/node_modules/
+clients/desktop/dist-electron/
+clients/mobile/android/app/build/
+*.exe
+*.apk
+
 # IDEs y Sistema Operativo
 .idea/
 *.iml
