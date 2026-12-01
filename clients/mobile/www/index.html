@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>RoomieSmart</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.24), transparent 40%),
+          radial-gradient(circle at 80% 10%, rgba(16, 185, 129, 0.16), transparent 36%),
+          #020617;
+        color: #f8fafc;
+      }
+      .container {
+        width: 100%;
+        max-width: 420px;
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid #1e293b;
+        border-radius: 24px;
+        padding: 28px 24px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      .logo {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 16px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, #6366f1, #10b981);
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffffff;
+        box-shadow: 0 12px 30px rgba(99, 102, 241, 0.35);
+      }
+      h1 {
+        margin: 0;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+      }
+      h1 span {
+        color: #818cf8;
+      }
+      .subtitle {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .spinner {
+        width: 34px;
+        height: 34px;
+        margin: 24px auto 14px;
+        border: 3px solid rgba(129, 140, 248, 0.25);
+        border-top-color: #818cf8;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .status-text {
+        font-size: 14px;
+        color: #cbd5e1;
+        margin: 0;
+      }
+      .url-pill {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #020617;
+        border: 1px solid #1e293b;
+        color: #a5b4fc;
+        font-size: 12px;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        word-break: break-all;
+      }
+      .alert {
+        display: none;
+        margin: 18px 0 0;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(244, 63, 94, 0.45);
+        background: rgba(244, 63, 94, 0.12);
+        color: #fecdd3;
+        font-size: 13px;
+        text-align: left;
+        line-height: 1.4;
+      }
+      .form-panel {
+        display: none;
+        margin-top: 20px;
+        text-align: left;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+      }
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+        background: #020617;
+        color: #f8fafc;
+        font-size: 15px;
+        outline: none;
+      }
+      input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      }
+      .btn {
+        width: 100%;
+        margin-top: 14px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-primary {
+        background: #4f46e5;
+        color: #ffffff;
+      }
+      .btn-secondary {
+        background: #0f172a;
+        border-color: #334155;
+        color: #cbd5e1;
+      }
+      .btn-link {
+        background: transparent;
+        color: #818cf8;
+        font-size: 12px;
+        margin-top: 10px;
+        padding: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <div class="logo">RS</div>
+      <h1>Roomie<span>Smart</span></h1>
+      <p class="subtitle">Catálogo inteligente de vivienda</p>
+
+      <div id="splashPanel">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="statusText" class="status-text">Conectando al servidor AWS...</p>
+        <div id="currentUrlPill" class="url-pill"></div>
+        <button type="button" id="changeIpBtn" class="btn btn-secondary">
+          Cambiar IP del servidor
+        </button>
+      </div>
+
+      <div id="errorBox" class="alert"></div>
+
+      <form id="configForm" class="form-panel">
+        <label for="serverUrlInput">IP o URL del servidor AWS EC2</label>
+        <input
+          id="serverUrlInput"
+          type="text"
+          required
+          placeholder="http://34.228.53.137"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <button type="submit" class="btn btn-primary">Guardar y reconectar</button>
+        <button type="button" id="resetBtn" class="btn btn-link">
+          Restaurar IP por defecto (http://34.228.53.137)
+        </button>
+      </form>
+    </main>
+
+    <script>
+      const STORAGE_KEY = 'roomiesmart_server_url';
+      const DEFAULT_URL = 'http://34.228.53.137';
+
+      const splashPanel = document.getElementById('splashPanel');
+      const statusText = document.getElementById('statusText');
+      const currentUrlPill = document.getElementById('currentUrlPill');
+      const changeIpBtn = document.getElementById('changeIpBtn');
+      const errorBox = document.getElementById('errorBox');
+      const configForm = document.getElementById('configForm');
+      const serverUrlInput = document.getElementById('serverUrlInput');
+      const resetBtn = document.getElementById('resetBtn');
+
+      let connectTimer = null;
+      let manualMode = false;
+
+      function normalizeUrl(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return DEFAULT_URL;
+        const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : 'http://' + trimmed;
+        return withProto.replace(/\/+$/, '');
+      }
+
+      function getSavedUrl() {
+        return normalizeUrl(localStorage.getItem(STORAGE_KEY) || DEFAULT_URL);
+      }
+
+      function showConfigForm(errorMessage) {
+        manualMode = true;
+        if (connectTimer) {
+          clearTimeout(connectTimer);
+          connectTimer = null;
+        }
+        splashPanel.style.display = 'none';
+        configForm.style.display = 'block';
+        serverUrlInput.value = getSavedUrl();
+
+        if (errorMessage) {
+          errorBox.textContent = errorMessage;
+          errorBox.style.display = 'block';
+        } else {
+          errorBox.style.display = 'none';
+        }
+      }
+
+      async function tryConnect(targetUrl) {
+        manualMode = false;
+        errorBox.style.display = 'none';
+        configForm.style.display = 'none';
+        splashPanel.style.display = 'block';
+        currentUrlPill.textContent = targetUrl;
+        statusText.textContent = 'Verificando conexión con el servidor...';
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+
+        try {
+          const response = await fetch(targetUrl + '/api/v1/auth/ping', {
+            method: 'GET',
+            mode: 'cors',
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+
+          if (manualMode) return;
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+
+          statusText.textContent = 'Servidor en línea. Abriendo RoomieSmart...';
+          window.location.replace(targetUrl);
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (manualMode) return;
+          showConfigForm(
+            'No se pudo conectar con ' +
+              targetUrl +
+              '. Si AWS Academy cambió la IP pública de tu EC2, ingrésala abajo para reconectar.'
+          );
+        }
+      }
+
+      changeIpBtn.addEventListener('click', () => {
+        showConfigForm('');
+      });
+
+      configForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const nextUrl = normalizeUrl(serverUrlInput.value);
+        localStorage.setItem(STORAGE_KEY, nextUrl);
+        tryConnect(nextUrl);
+      });
+
+      resetBtn.addEventListener('click', () => {
+        serverUrlInput.value = DEFAULT_URL;
+        localStorage.setItem(STORAGE_KEY, DEFAULT_URL);
+      });
+
+      // Inicio: muestra splash durante 2 segundos y luego conecta automáticamente
+      const initialUrl = getSavedUrl();
+      currentUrlPill.textContent = initialUrl;
+      connectTimer = setTimeout(() => {
+        if (!manualMode) {
+          tryConnect(initialUrl);
+        }
+      }, 2000);
+    </script>
+  </body>
+</html>

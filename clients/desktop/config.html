@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RoomieSmart — Configurar Servidor AWS</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.2), transparent 35%),
+          radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.14), transparent 32%),
+          #020617;
+        color: #f8fafc;
+      }
+      .card {
+        width: 100%;
+        max-width: 500px;
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid #1e293b;
+        border-radius: 20px;
+        padding: 32px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #6366f1, #10b981);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 18px;
+        color: #fff;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      h1 span {
+        color: #818cf8;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .alert {
+        display: none;
+        margin: 16px 0;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(244, 63, 94, 0.45);
+        background: rgba(244, 63, 94, 0.12);
+        color: #fecdd3;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+      }
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+        background: #020617;
+        color: #f8fafc;
+        font-size: 14px;
+        outline: none;
+      }
+      input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+      }
+      button {
+        flex: 1;
+        padding: 11px 16px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s ease, background 0.15s ease;
+      }
+      .primary {
+        background: #4f46e5;
+        color: #fff;
+      }
+      .primary:hover {
+        background: #6366f1;
+      }
+      .secondary {
+        background: #0f172a;
+        border-color: #334155;
+        color: #cbd5e1;
+      }
+      .secondary:hover {
+        background: #1e293b;
+      }
+      .footer {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid #1e293b;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: #64748b;
+      }
+      .link-btn {
+        flex: 0 0 auto;
+        padding: 0;
+        background: transparent;
+        color: #818cf8;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .link-btn:hover {
+        text-decoration: underline;
+      }
+      kbd {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        padding: 2px 6px;
+        color: #e2e8f0;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <div class="logo">RS</div>
+        <div>
+          <h1>Roomie<span>Smart</span> Desktop</h1>
+          <p class="subtitle">Configuración de servidor AWS EC2</p>
+        </div>
+      </div>
+
+      <div id="errorBox" class="alert"></div>
+
+      <form id="configForm">
+        <label for="serverUrl">URL o IP pública del servidor</label>
+        <input
+          id="serverUrl"
+          type="text"
+          required
+          placeholder="http://34.228.53.137"
+          autocomplete="off"
+        />
+
+        <div class="actions">
+          <button type="submit" class="primary">Guardar y conectar</button>
+          <button type="button" id="retryBtn" class="secondary">Reintentar</button>
+        </div>
+      </form>
+
+      <div class="footer">
+        <span>Atajo rápido: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd></span>
+        <button type="button" id="resetBtn" class="link-btn">Restaurar IP por defecto</button>
+      </div>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const errorMsg = params.get('error');
+      const errorBox = document.getElementById('errorBox');
+      const urlInput = document.getElementById('serverUrl');
+      let defaultUrl = 'http://34.228.53.137';
+
+      if (errorMsg) {
+        errorBox.textContent = errorMsg;
+        errorBox.style.display = 'block';
+      }
+
+      async function init() {
+        if (window.roomieConfig) {
+          const cfg = await window.roomieConfig.getConfig();
+          defaultUrl = cfg.defaultUrl || defaultUrl;
+          urlInput.value = cfg.serverUrl || defaultUrl;
+        } else {
+          urlInput.value = defaultUrl;
+        }
+      }
+
+      document.getElementById('configForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const value = urlInput.value.trim();
+        if (!value) return;
+        await window.roomieConfig.saveServerUrl(value);
+      });
+
+      document.getElementById('retryBtn').addEventListener('click', async () => {
+        await window.roomieConfig.retryConnection();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        urlInput.value = defaultUrl;
+        urlInput.focus();
+      });
+
+      init();
+    </script>
+  </body>
+</html>

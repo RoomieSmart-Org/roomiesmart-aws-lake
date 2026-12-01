@@ -1,0 +1,34 @@
+{
+  "name": "roomiesmart-desktop",
+  "version": "1.0.0",
+  "description": "RoomieSmart Desktop Application (Electron Portable)",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.roomiesmart.desktop",
+    "productName": "RoomieSmart",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "config.html",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "RoomieSmart-Portable.exe"
+    }
+  }
+}
