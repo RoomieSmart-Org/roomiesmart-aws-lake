@@ -28,6 +28,10 @@ tests/load/summary.json
 tests/e2e/playwright-report/
 tests/e2e/test-results/
 
+# Node & Turborepo
+node_modules/
+.turbo/
+
 # Clientes Desktop y Mobile
 clients/**/node_modules/
 clients/desktop/dist-electron/
