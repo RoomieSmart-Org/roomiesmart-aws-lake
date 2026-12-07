@@ -9,8 +9,11 @@ target/
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
 *.tfvars
 !*.tfvars.example
+!infrastructure/terraform/qa.tfvars
+!infrastructure/terraform/prod.tfvars
 crash.log
 override.tf
 
@@ -27,6 +30,10 @@ override.tf
 tests/load/summary.json
 tests/e2e/playwright-report/
 tests/e2e/test-results/
+
+# Node & Turborepo
+node_modules/
+.turbo/
 
 # Clientes Desktop y Mobile
 clients/**/node_modules/
