@@ -1,16 +1,31 @@
+output "environment" {
+  description = "Active deployment environment (qa or prod)"
+  value       = var.environment
+}
+
 output "instance_id" {
   description = "ID of the RoomieSmart EC2 instance"
   value       = aws_instance.roomiesmart_server.id
 }
 
-output "public_ip" {
+output "ec2_public_ip" {
   description = "Public IPv4 address of the RoomieSmart EC2 instance"
   value       = aws_instance.roomiesmart_server.public_ip
 }
 
+output "public_ip" {
+  description = "Public IPv4 address of the RoomieSmart EC2 instance (legacy alias)"
+  value       = aws_instance.roomiesmart_server.public_ip
+}
+
 output "application_url" {
-  description = "Public HTTP URL of the RoomieSmart Nginx API Gateway"
+  description = "Direct HTTP URL of the RoomieSmart Nginx Gateway on EC2"
   value       = "http://${aws_instance.roomiesmart_server.public_ip}"
+}
+
+output "api_gateway_url" {
+  description = "Invoke URL of the Amazon API Gateway HTTP API v2 stage"
+  value       = aws_apigatewayv2_stage.env.invoke_url
 }
 
 output "ssh_command" {
@@ -34,9 +49,13 @@ output "ecr_nginx_gateway_repository_url" {
 }
 
 output "ecr_repository_urls" {
-  description = "Map of all RoomieSmart Amazon ECR repository URLs"
+  description = "Map of all RoomieSmart Amazon ECR repository URLs for the current environment"
   value = {
     for key, repo in aws_ecr_repository.services : key => repo.repository_url
   }
 }
 
+output "datalake_bucket_name" {
+  description = "Name of the environment-specific Amazon S3 Data Lake bucket"
+  value       = aws_s3_bucket.datalake.bucket
+}

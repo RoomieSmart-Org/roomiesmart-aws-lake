@@ -1,8 +1,8 @@
 locals {
   ecr_repositories = {
-    ms_03         = "${var.project_name}/ms-03-identity-auth"
-    ms_04         = "${var.project_name}/ms-04-property-catalog"
-    nginx_gateway = "${var.project_name}/nginx-gateway"
+    ms_03         = "${var.project_name}-${var.environment}/ms-03-identity-auth"
+    ms_04         = "${var.project_name}-${var.environment}/ms-04-property-catalog"
+    nginx_gateway = "${var.project_name}-${var.environment}/nginx-gateway"
   }
 }
 
@@ -19,13 +19,13 @@ resource "aws_ecr_repository" "services" {
 
   tags = {
     Name        = each.value
-    Project     = var.project_name
+    Project     = "RoomieSmart"
     Environment = var.environment
     ManagedBy   = "Terraform"
   }
 }
 
-resource "aws_ecr_lifecycle_policy" "keep_last_5" {
+resource "aws_ecr_lifecycle_policy" "retention" {
   for_each = aws_ecr_repository.services
 
   repository = each.value.name
@@ -34,11 +34,11 @@ resource "aws_ecr_lifecycle_policy" "keep_last_5" {
     rules = [
       {
         rulePriority = 1
-        description  = "Keep only the last 5 images to minimize AWS ECR storage costs"
+        description  = "Keep only the last ${var.ecr_image_retention_count} images for ${var.environment}"
         selection = {
           tagStatus   = "any"
           countType   = "imageCountMoreThan"
-          countNumber = 5
+          countNumber = var.ecr_image_retention_count
         }
         action = {
           type = "expire"

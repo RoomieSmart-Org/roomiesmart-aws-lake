@@ -5,19 +5,24 @@ variable "aws_region" {
 }
 
 variable "project_name" {
-  description = "Project identifier used for resource naming and tags"
+  description = "Project identifier used for resource naming"
   type        = string
   default     = "roomiesmart"
 }
 
 variable "environment" {
-  description = "Deployment environment label (e.g., dev, qa, prod)"
+  description = "Target deployment environment (qa or prod)"
   type        = string
-  default     = "prod"
+  default     = "qa"
+
+  validation {
+    condition     = contains(["qa", "prod"], var.environment)
+    error_message = "La variable environment solo acepta los valores \"qa\" o \"prod\"."
+  }
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for running RoomieSmart containers"
+  description = "EC2 instance type for running RoomieSmart containers (t3.small in QA, t3.medium in Prod)"
   type        = string
   default     = "t3.small"
 }
@@ -39,3 +44,35 @@ variable "iam_instance_profile" {
   default     = "LabInstanceProfile"
 }
 
+variable "ecr_image_retention_count" {
+  description = "Maximum number of images retained per Amazon ECR repository"
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.ecr_image_retention_count >= 1
+    error_message = "ecr_image_retention_count debe ser mayor o igual a 1."
+  }
+}
+
+variable "api_throttling_burst_limit" {
+  description = "Amazon API Gateway HTTP API stage throttling burst limit"
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.api_throttling_burst_limit >= 1
+    error_message = "api_throttling_burst_limit debe ser mayor o igual a 1."
+  }
+}
+
+variable "api_throttling_rate_limit" {
+  description = "Amazon API Gateway HTTP API stage throttling steady-state rate limit (requests per second)"
+  type        = number
+  default     = 25
+
+  validation {
+    condition     = var.api_throttling_rate_limit >= 1
+    error_message = "api_throttling_rate_limit debe ser mayor o igual a 1."
+  }
+}
