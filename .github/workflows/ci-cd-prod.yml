@@ -11,12 +11,173 @@ concurrency:
   group: ci-cd-prod-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
+  # ============================================================================
+  # CHANGE DETECTION (Change-Aware CI/CD)
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Components
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.app }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      monorepo: ${{ steps.filter.outputs.monorepo }}
+      infra_ci: ${{ steps.filter.outputs.infra_ci }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect modified paths
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            app:
+              - 'services/**'
+              - 'frontend/**'
+              - 'tests/**'
+              - 'docker-compose.prod.yml'
+            desktop:
+              - 'clients/desktop/**'
+            monorepo:
+              - 'package.json'
+              - 'package-lock.json'
+              - 'turbo.json'
+              - 'docs/**'
+            infra_ci:
+              - 'infrastructure/terraform/**'
+              - 'docker-compose.ecr.yml'
+              - '.github/workflows/**'
+
+  # ============================================================================
+  # SELECTIVE VALIDATIONS (Desktop, Monorepo/Docs, Infra/CI)
+  # ============================================================================
+  validate-desktop:
+    name: Quality Gate - Desktop Client
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate Desktop JS syntax, config.html and package.json
+        run: |
+          node --check clients/desktop/main.cjs
+          node --check clients/desktop/preload.cjs
+          test -f clients/desktop/config.html
+          node -e "JSON.parse(require('fs').readFileSync('clients/desktop/package.json', 'utf8'))"
+
+      - name: Verify no hardcoded IPv4 or DEFAULT_SERVER_URL in Desktop client
+        run: |
+          if grep -En 'DEFAULT_SERVER_URL|([0-9]{1,3}\.){3}[0-9]{1,3}' \
+            clients/desktop/main.cjs \
+            clients/desktop/preload.cjs \
+            clients/desktop/config.html; then
+            echo "::error::Se encontro una IP quemada o DEFAULT_SERVER_URL en clients/desktop/"
+            exit 1
+          fi
+          echo "OK: Zero hardcoded IPs or DEFAULT_SERVER_URL found in clients/desktop/."
+
+  validate-monorepo-docs:
+    name: Quality Gate - Monorepo & Docs
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.monorepo == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate root package.json and turbo.json
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('turbo.json', 'utf8'))"
+
+      - name: Install Turborepo and run dry-run checks
+        run: |
+          npm ci --workspaces=false || npm install --workspaces=false
+          npx turbo run build --dry-run
+          npx turbo run lint --dry-run
+
+      - name: Verify required architecture docs and Mermaid blocks
+        run: |
+          python3 - << 'PY'
+          import os, re
+
+          required = [
+              "docs/SDD.md",
+              "docs/ODD.md",
+              "docs/architecture/README.md",
+              "docs/architecture/ms-03-identity-auth.md",
+              "docs/architecture/ms-04-property-catalog.md",
+          ]
+          for path in required:
+              assert os.path.isfile(path), f"Missing required doc: {path}"
+              text = open(path, encoding="utf-8").read()
+              opens = len(re.findall(r"(?m)^```mermaid\s*$", text))
+              closed_blocks = re.findall(r"(?ms)^```mermaid\s*\n(.*?)^```\s*$", text)
+              assert opens == len(closed_blocks), f"Unclosed mermaid block in {path}"
+              for block in closed_blocks:
+                  assert block.strip(), f"Empty mermaid block in {path}"
+          print(f"OK: {len(required)} required docs and all Mermaid blocks validated.")
+          PY
+
+  validate-infra-workflows:
+    name: Quality Gate - Compose & CI Config
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.infra_ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate YAML syntax of workflows and docker-compose.ecr.yml
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+          python3 - << 'PY'
+          import glob, yaml
+
+          files = sorted(glob.glob(".github/workflows/*.yml")) + ["docker-compose.ecr.yml"]
+          for f in files:
+              data = yaml.safe_load(open(f, encoding="utf-8"))
+              assert data is not None, f"Empty YAML file: {f}"
+              print(f"YAML_OK: {f}")
+          PY
+
+      - name: Validate docker-compose.ecr.yml configuration
+        run: docker compose -f docker-compose.ecr.yml --env-file .env.prod.example config --quiet
+
+      - name: Validate bootstrap-state.sh syntax
+        run: |
+          if [ -f infrastructure/terraform/bootstrap-state.sh ]; then
+            bash -n infrastructure/terraform/bootstrap-state.sh
+            echo "OK: infrastructure/terraform/bootstrap-state.sh syntax valid."
+          fi
+
   # ============================================================================
   # QUALITY GATE 1: Unit Tests (Java 21 / Maven)
   # ============================================================================
   unit-tests:
     name: Quality Gate 1 - Unit Tests
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,7 +201,8 @@ jobs:
   # ============================================================================
   functional-tests:
     name: Quality Gate 2 - Functional Tests
-    needs: unit-tests
+    needs: [detect-changes, unit-tests]
+    if: needs.detect-changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -102,7 +264,8 @@ jobs:
   # ============================================================================
   e2e-tests:
     name: Quality Gate 3 - E2E Tests (Playwright)
-    needs: unit-tests
+    needs: [detect-changes, unit-tests]
+    if: needs.detect-changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -182,7 +345,8 @@ jobs:
   # ============================================================================
   load-tests:
     name: Quality Gate 4 - Load Tests (k6)
-    needs: unit-tests
+    needs: [detect-changes, unit-tests]
+    if: needs.detect-changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -252,8 +416,8 @@ jobs:
   # ============================================================================
   build-and-push-ecr:
     name: CD - Build & Push to Amazon ECR
-    needs: [unit-tests, functional-tests, e2e-tests, load-tests]
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
+    needs: [detect-changes, unit-tests, functional-tests, e2e-tests, load-tests]
+    if: needs.detect-changes.outputs.app == 'true' && ((github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     outputs:
       ecr_registry: ${{ steps.login-ecr.outputs.registry }}
@@ -355,8 +519,8 @@ jobs:
   # ============================================================================
   deploy-prod-ssm:
     name: CD - Deploy to EC2 via AWS SSM (No SSH)
-    needs: build-and-push-ecr
-    if: (github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
+    needs: [detect-changes, build-and-push-ecr]
+    if: needs.detect-changes.outputs.app == 'true' && ((github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
       - name: Check EC2 instance secret for target environment
