@@ -257,24 +257,25 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ecr_registry: ${{ steps.login-ecr.outputs.registry }}
-      image_tag: ${{ github.sha }}
-      env_tag: ${{ steps.env-tag.outputs.env_tag }}
+      deploy_env: ${{ steps.resolve-env.outputs.deploy_env }}
+      image_tag: ${{ steps.resolve-env.outputs.image_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve environment tag
-        id: env-tag
+      - name: Resolve deployment environment and image tag
+        id: resolve-env
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            ENV_TAG="manual"
-          elif [ "${{ github.ref }}" = "refs/heads/qa" ]; then
-            ENV_TAG="qa"
+          if [ "${{ github.ref_name }}" = "qa" ]; then
+            DEPLOY_ENV="qa"
           else
-            ENV_TAG="prod"
+            DEPLOY_ENV="prod"
           fi
-          echo "env_tag=$ENV_TAG" >> "$GITHUB_OUTPUT"
-          echo "Resolved ENV_TAG=$ENV_TAG"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE_TAG="${DEPLOY_ENV}-${SHORT_SHA}"
+          echo "deploy_env=${DEPLOY_ENV}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved DEPLOY_ENV=${DEPLOY_ENV}, IMAGE_TAG=${IMAGE_TAG}"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -284,6 +285,25 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
 
+      - name: Ensure environment ECR repositories exist
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+        run: |
+          AWS_REGION="${AWS_REGION:-us-east-1}"
+          for svc in ms-03-identity-auth ms-04-property-catalog nginx-gateway; do
+            REPO="roomiesmart-${DEPLOY_ENV}/${svc}"
+            if ! aws ecr describe-repositories --repository-names "$REPO" --region "$AWS_REGION" >/dev/null 2>&1; then
+              echo "Creating ECR repository ${REPO}..."
+              aws ecr create-repository \
+                --repository-name "$REPO" \
+                --image-scanning-configuration scanOnPush=true \
+                --region "$AWS_REGION" >/dev/null
+            else
+              echo "ECR repository ${REPO} already exists."
+            fi
+          done
+
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
@@ -291,44 +311,44 @@ jobs:
       - name: Build and push MS-03 Identity & Auth image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve-env.outputs.image_tag }}
         run: |
-          docker build -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$IMAGE_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$ENV_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:latest" \
+          REPO="$ECR_REGISTRY/roomiesmart-$DEPLOY_ENV/ms-03-identity-auth"
+          docker build --build-arg APP_ENV="$DEPLOY_ENV" \
+                       -t "$REPO:$IMAGE_TAG" \
+                       -t "$REPO:$DEPLOY_ENV-latest" \
                        ./services/ms-03-identity-auth
-          docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$IMAGE_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:$ENV_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/ms-03-identity-auth:latest"
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:$DEPLOY_ENV-latest"
 
       - name: Build and push MS-04 Property Catalog image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve-env.outputs.image_tag }}
         run: |
-          docker build -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$IMAGE_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$ENV_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:latest" \
+          REPO="$ECR_REGISTRY/roomiesmart-$DEPLOY_ENV/ms-04-property-catalog"
+          docker build --build-arg APP_ENV="$DEPLOY_ENV" \
+                       -t "$REPO:$IMAGE_TAG" \
+                       -t "$REPO:$DEPLOY_ENV-latest" \
                        ./services/ms-04-property-catalog
-          docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$IMAGE_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:$ENV_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/ms-04-property-catalog:latest"
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:$DEPLOY_ENV-latest"
 
       - name: Build and push Nginx Gateway (Frontend) image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-          ENV_TAG: ${{ steps.env-tag.outputs.env_tag }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve-env.outputs.image_tag }}
         run: |
-          docker build -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:$IMAGE_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:$ENV_TAG" \
-                       -t "$ECR_REGISTRY/roomiesmart/nginx-gateway:latest" \
+          REPO="$ECR_REGISTRY/roomiesmart-$DEPLOY_ENV/nginx-gateway"
+          docker build --build-arg APP_ENV="$DEPLOY_ENV" \
+                       -t "$REPO:$IMAGE_TAG" \
+                       -t "$REPO:$DEPLOY_ENV-latest" \
                        ./frontend
-          docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:$IMAGE_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:$ENV_TAG"
-          docker push "$ECR_REGISTRY/roomiesmart/nginx-gateway:latest"
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:$DEPLOY_ENV-latest"
 
   # ============================================================================
   # CD STAGE 2: Automated Zero-SSH Deployment to EC2 via AWS SSM
@@ -339,15 +359,22 @@ jobs:
     if: (github.event_name == 'push' && (github.ref == 'refs/heads/qa' || github.ref == 'refs/heads/prod' || github.ref == 'refs/heads/main')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Check EC2_INSTANCE_ID secret
+      - name: Check EC2 instance secret for target environment
         id: check-ec2
         env:
+          DEPLOY_ENV: ${{ needs.build-and-push-ecr.outputs.deploy_env }}
+          EC2_INSTANCE_ID_QA: ${{ secrets.EC2_INSTANCE_ID_QA }}
           EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
         run: |
-          if [ -z "$EC2_INSTANCE_ID" ]; then
-            echo "EC2_INSTANCE_ID secret is not set; skipping automated SSM deployment."
+          TARGET_ID="$EC2_INSTANCE_ID"
+          if [ "$DEPLOY_ENV" = "qa" ] && [ -n "$EC2_INSTANCE_ID_QA" ]; then
+            TARGET_ID="$EC2_INSTANCE_ID_QA"
+          fi
+          if [ -z "$TARGET_ID" ]; then
+            echo "No EC2 instance secret configured for ${DEPLOY_ENV}; skipping automated SSM deployment."
             echo "configured=false" >> "$GITHUB_OUTPUT"
           else
+            echo "Target EC2 instance configured for ${DEPLOY_ENV}."
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -363,16 +390,22 @@ jobs:
       - name: Send SSM deploy command and verify completion
         if: steps.check-ec2.outputs.configured == 'true'
         env:
+          EC2_INSTANCE_ID_QA: ${{ secrets.EC2_INSTANCE_ID_QA }}
           EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
           EC2_APP_DIR: ${{ secrets.EC2_APP_DIR || '/home/ubuntu/roomiesmart-aws-lake' }}
           AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
-          IMAGE_TAG: ${{ github.sha }}
+          DEPLOY_ENV: ${{ needs.build-and-push-ecr.outputs.deploy_env }}
+          IMAGE_TAG: ${{ needs.build-and-push-ecr.outputs.image_tag }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
         run: |
           AWS_REGION="${AWS_REGION:-us-east-1}"
+          TARGET_INSTANCE_ID="$EC2_INSTANCE_ID"
+          if [ "$DEPLOY_ENV" = "qa" ] && [ -n "$EC2_INSTANCE_ID_QA" ]; then
+            TARGET_INSTANCE_ID="$EC2_INSTANCE_ID_QA"
+          fi
           AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
           ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-          test -n "$AWS_ACCOUNT_ID" && test -n "$ECR_REGISTRY" && test -n "$IMAGE_TAG"
+          test -n "$TARGET_INSTANCE_ID" && test -n "$AWS_ACCOUNT_ID" && test -n "$ECR_REGISTRY" && test -n "$DEPLOY_ENV" && test -n "$IMAGE_TAG"
 
           cat << EOF > ssm-params.json
           {
@@ -385,9 +418,11 @@ jobs:
               "sudo -u ubuntu -H git fetch --all",
               "sudo -u ubuntu -H git checkout ${DEPLOY_BRANCH}",
               "sudo -u ubuntu -H git pull --ff-only origin ${DEPLOY_BRANCH}",
+              "export DEPLOY_ENV=\"${DEPLOY_ENV}\"",
               "export ECR_REGISTRY=\"${ECR_REGISTRY}\"",
               "export IMAGE_TAG=\"${IMAGE_TAG}\"",
               "aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${ECR_REGISTRY}",
+              "if grep -q '^DEPLOY_ENV=' .env.prod; then sed -i 's|^DEPLOY_ENV=.*|DEPLOY_ENV=${DEPLOY_ENV}|' .env.prod; else echo 'DEPLOY_ENV=${DEPLOY_ENV}' >> .env.prod; fi",
               "if grep -q '^ECR_REGISTRY=' .env.prod; then sed -i 's|^ECR_REGISTRY=.*|ECR_REGISTRY=${ECR_REGISTRY}|' .env.prod; else echo 'ECR_REGISTRY=${ECR_REGISTRY}' >> .env.prod; fi",
               "if grep -q '^IMAGE_TAG=' .env.prod; then sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG}|' .env.prod; else echo 'IMAGE_TAG=${IMAGE_TAG}' >> .env.prod; fi",
               "docker compose -f docker-compose.ecr.yml --env-file .env.prod pull",
@@ -399,8 +434,8 @@ jobs:
 
           COMMAND_ID=$(aws ssm send-command \
             --document-name "AWS-RunShellScript" \
-            --instance-ids "$EC2_INSTANCE_ID" \
-            --comment "RoomieSmart automated ECR deployment ($IMAGE_TAG)" \
+            --instance-ids "$TARGET_INSTANCE_ID" \
+            --comment "RoomieSmart automated ECR deployment (${DEPLOY_ENV}: ${IMAGE_TAG})" \
             --parameters file://ssm-params.json \
             --query "Command.CommandId" \
             --output text)
@@ -411,7 +446,7 @@ jobs:
           for i in $(seq 1 60); do
             STATUS=$(aws ssm get-command-invocation \
               --command-id "$COMMAND_ID" \
-              --instance-id "$EC2_INSTANCE_ID" \
+              --instance-id "$TARGET_INSTANCE_ID" \
               --query "Status" \
               --output text 2>/dev/null || echo "Pending")
             echo "SSM Status ($i/60): $STATUS"
@@ -429,14 +464,14 @@ jobs:
           echo "=== STDOUT ==="
           aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
-            --instance-id "$EC2_INSTANCE_ID" \
+            --instance-id "$TARGET_INSTANCE_ID" \
             --query "StandardOutputContent" \
             --output text
 
           echo "=== STDERR ==="
           aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
-            --instance-id "$EC2_INSTANCE_ID" \
+            --instance-id "$TARGET_INSTANCE_ID" \
             --query "StandardErrorContent" \
             --output text
 

@@ -30,7 +30,7 @@ services:
       - roomiesmart-net
 
   ms-03-identity-auth:
-    image: ${ECR_REGISTRY}/roomiesmart/ms-03-identity-auth:${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/ms-03-identity-auth:${IMAGE_TAG:-prod-latest}
     container_name: roomiesmart-ms-03
     restart: unless-stopped
     depends_on:
@@ -53,7 +53,7 @@ services:
       - roomiesmart-net
 
   ms-04-property-catalog:
-    image: ${ECR_REGISTRY}/roomiesmart/ms-04-property-catalog:${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/ms-04-property-catalog:${IMAGE_TAG:-prod-latest}
     container_name: roomiesmart-ms-04
     restart: unless-stopped
     depends_on:
@@ -70,7 +70,7 @@ services:
       - roomiesmart-net
 
   nginx-gateway:
-    image: ${ECR_REGISTRY}/roomiesmart/nginx-gateway:${IMAGE_TAG:-latest}
+    image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/nginx-gateway:${IMAGE_TAG:-prod-latest}
     container_name: roomiesmart-nginx-gateway
     restart: unless-stopped
     ports:
