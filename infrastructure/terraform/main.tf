@@ -1,3 +1,5 @@
+data "aws_caller_identity" "current" {}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -20,7 +22,7 @@ data "aws_ami" "ubuntu" {
 
 resource "aws_security_group" "roomiesmart_sg" {
   name        = "${var.project_name}-${var.environment}-sg"
-  description = "Security group for RoomieSmart EC2 server (SSH, HTTP, HTTPS)"
+  description = "Security group for RoomieSmart ${var.environment} EC2 server (SSH, HTTP, HTTPS)"
 
   ingress {
     description = "SSH access"
@@ -31,7 +33,7 @@ resource "aws_security_group" "roomiesmart_sg" {
   }
 
   ingress {
-    description = "HTTP access for Nginx API Gateway"
+    description = "HTTP access for Nginx API Gateway and Amazon API Gateway proxy"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
@@ -56,7 +58,7 @@ resource "aws_security_group" "roomiesmart_sg" {
 
   tags = {
     Name        = "${var.project_name}-${var.environment}-sg"
-    Project     = var.project_name
+    Project     = "RoomieSmart"
     Environment = var.environment
     ManagedBy   = "Terraform"
   }
@@ -84,12 +86,52 @@ resource "aws_instance" "roomiesmart_server" {
   }
 
   tags = {
-    Name        = "${var.project_name}-${var.environment}-server"
-    Project     = var.project_name
+    Name        = "${var.project_name}-${var.environment}-ec2"
+    Project     = "RoomieSmart"
     Environment = var.environment
     ManagedBy   = "Terraform"
   }
+
   lifecycle {
     ignore_changes = [ami, user_data]
   }
+}
+
+resource "aws_s3_bucket" "datalake" {
+  bucket        = "${var.project_name}-datalake-${var.environment}-${data.aws_caller_identity.current.account_id}"
+  force_destroy = var.environment == "qa"
+
+  tags = {
+    Name        = "${var.project_name}-datalake-${var.environment}"
+    Project     = "RoomieSmart"
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "datalake" {
+  bucket = aws_s3_bucket.datalake.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "datalake" {
+  bucket = aws_s3_bucket.datalake.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "datalake" {
+  bucket = aws_s3_bucket.datalake.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }

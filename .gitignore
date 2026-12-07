@@ -9,8 +9,11 @@ target/
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
 *.tfvars
 !*.tfvars.example
+!infrastructure/terraform/qa.tfvars
+!infrastructure/terraform/prod.tfvars
 crash.log
 override.tf
 
