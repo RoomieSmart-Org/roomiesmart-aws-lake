@@ -1,0 +1,174 @@
+name: GitOps - Terraform Infrastructure
+
+on:
+  push:
+    branches: [ qa, prod ]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/gitops-terraform.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Terraform environment'
+        type: choice
+        required: true
+        default: 'qa'
+        options:
+          - qa
+          - prod
+      action:
+        description: 'Terraform operation to execute'
+        type: choice
+        required: true
+        default: 'plan'
+        options:
+          - plan
+          - apply
+
+concurrency:
+  group: gitops-terraform-${{ github.event_name == 'workflow_dispatch' && inputs.environment || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  terraform-gitops:
+    name: Terraform GitOps (Validate / Plan / Apply)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infrastructure/terraform
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+
+      # ------------------------------------------------------------------------
+      # 1. Validacion estatica siempre obligatoria (no requiere AWS encendido)
+      # ------------------------------------------------------------------------
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init (No Backend)
+        run: terraform init -backend=false -no-color
+
+      - name: Terraform Validate
+        run: terraform validate -no-color
+
+      # ------------------------------------------------------------------------
+      # 2. Etapa AWS GitOps (solo en push a qa/prod o workflow_dispatch)
+      # ------------------------------------------------------------------------
+      - name: Resolve GitOps environment and action
+        id: ctx
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TF_ENV="${{ inputs.environment }}"
+            TF_ACTION="${{ inputs.action }}"
+          else
+            if [ "${{ github.ref_name }}" = "qa" ]; then
+              TF_ENV="qa"
+            else
+              TF_ENV="prod"
+            fi
+            TF_ACTION="apply"
+          fi
+
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            AWS_PRESENT="true"
+          else
+            AWS_PRESENT="false"
+            echo "::warning::AWS_ACCESS_KEY_ID no configurado; se omite plan/apply remoto en S3."
+          fi
+
+          echo "tf_env=${TF_ENV}" >> "$GITHUB_OUTPUT"
+          echo "tf_action=${TF_ACTION}" >> "$GITHUB_OUTPUT"
+          echo "aws_present=${AWS_PRESENT}" >> "$GITHUB_OUTPUT"
+          echo "Resolved TF_ENV=${TF_ENV}, TF_ACTION=${TF_ACTION}, AWS_PRESENT=${AWS_PRESENT}"
+
+      - name: Configure AWS credentials
+        id: aws-creds
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.ctx.outputs.aws_present == 'true'
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Verify active AWS session (Learner Lab friendly)
+        id: aws-check
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.ctx.outputs.aws_present == 'true'
+        run: |
+          if ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text 2>/dev/null) && [ -n "$ACCOUNT_ID" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "AWS session active."
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::La sesion temporal de AWS Academy no esta activa o expiro."
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "Fallo en workflow_dispatch: se requieren credenciales AWS activas."
+              exit 1
+            fi
+          fi
+
+      - name: Bootstrap remote Terraform state bucket in Amazon S3
+        if: steps.aws-check.outputs.active == 'true'
+        working-directory: .
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+        run: bash infrastructure/terraform/bootstrap-state.sh
+
+      - name: Terraform Init with S3 Remote Backend
+        if: steps.aws-check.outputs.active == 'true'
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          TF_ENV: ${{ steps.ctx.outputs.tf_env }}
+        run: |
+          AWS_REGION="${AWS_REGION:-us-east-1}"
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -reconfigure -no-color \
+            -backend-config="bucket=roomiesmart-tfstate-${ACCOUNT_ID}" \
+            -backend-config="key=roomiesmart/${TF_ENV}/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}"
+
+      - name: Terraform Plan
+        if: steps.aws-check.outputs.active == 'true'
+        env:
+          TF_ENV: ${{ steps.ctx.outputs.tf_env }}
+          EC2_KEY_NAME: ${{ secrets.EC2_KEY_NAME }}
+        run: |
+          if [ -n "$EC2_KEY_NAME" ]; then
+            terraform plan -no-color -var-file="${TF_ENV}.tfvars" -var="key_name=${EC2_KEY_NAME}" -out=tfplan
+          else
+            terraform plan -no-color -var-file="${TF_ENV}.tfvars" -out=tfplan
+          fi
+
+      - name: Terraform Apply and Publish Summary
+        if: steps.aws-check.outputs.active == 'true' && steps.ctx.outputs.tf_action == 'apply'
+        env:
+          TF_ENV: ${{ steps.ctx.outputs.tf_env }}
+        run: |
+          terraform apply -no-color -auto-approve tfplan
+
+          API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
+          EC2_IP=$(terraform output -raw ec2_public_ip 2>/dev/null || echo "N/A")
+          INSTANCE_ID=$(terraform output -raw instance_id 2>/dev/null || echo "N/A")
+          DATALAKE=$(terraform output -raw datalake_bucket_name 2>/dev/null || echo "N/A")
+
+          {
+            echo "## GitOps Terraform Apply — \`${TF_ENV}\`"
+            echo ""
+            echo "| Output | Valor |"
+            echo "|---|---|"
+            echo "| **Environment** | \`${TF_ENV}\` |"
+            echo "| **API Gateway URL** | ${API_URL} |"
+            echo "| **EC2 Public IP** | \`${EC2_IP}\` |"
+            echo "| **EC2 Instance ID** | \`${INSTANCE_ID}\` |"
+            echo "| **S3 Data Lake Bucket** | \`${DATALAKE}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
