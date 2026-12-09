@@ -1,0 +1,176 @@
+name: Release - SemVer Promotion
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version SemVer a publicar (ej. v1.1.0)'
+        type: string
+        required: true
+      target_ref:
+        description: 'Rama o commit base para crear el tag'
+        type: string
+        required: false
+        default: 'prod'
+
+permissions:
+  contents: write
+
+jobs:
+  release-semver:
+    name: Validate SemVer, Publish Release & Tag Prod ECR Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate Semantic Versioning format (vX.Y.Z)
+        id: semver
+        env:
+          INPUT_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          TARGET_REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.target_ref || 'prod') || github.sha }}
+        run: |
+          VERSION="$(echo "$INPUT_VERSION" | xargs)"
+          SEMVER_REGEX='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+
+          if [[ ! "$VERSION" =~ $SEMVER_REGEX ]]; then
+            echo "::error::Version invalida '${VERSION}'. Debe cumplir estrictamente Semantic Versioning vX.Y.Z (ej. v1.1.0, v2.0.1)."
+            exit 1
+          fi
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            git fetch origin "$TARGET_REF" --tags
+            RESOLVED_COMMIT=$(git rev-parse "origin/${TARGET_REF}" 2>/dev/null || git rev-parse "${TARGET_REF}")
+          else
+            RESOLVED_COMMIT=$(git rev-parse HEAD)
+          fi
+
+          SHORT_SHA="${RESOLVED_COMMIT:0:7}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "commit=${RESOLVED_COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "Validated SemVer=${VERSION} at commit=${RESOLVED_COMMIT} (short=${SHORT_SHA})"
+
+      - name: Create and push annotated Git tag (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.semver.outputs.version }}
+          TARGET_COMMIT: ${{ steps.semver.outputs.commit }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
+            echo "El tag ${VERSION} ya existe localmente; omitiendo creacion."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$VERSION" "$TARGET_COMMIT" -m "Release RoomieSmart ${VERSION}"
+            git push origin "$VERSION"
+            echo "Tag ${VERSION} creado y publicado en origin."
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.semver.outputs.version }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "GitHub Release ${VERSION} ya existe."
+          else
+            gh release create "$VERSION" \
+              --generate-notes \
+              --title "RoomieSmart ${VERSION}"
+          fi
+
+      - name: Check if AWS credentials secret is present
+        id: check-aws
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        run: |
+          if [ -n "$AWS_ACCESS_KEY_ID" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure AWS credentials (optional)
+        if: steps.check-aws.outputs.present == 'true'
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Re-tag immutable production ECR images with SemVer (AWS CLI)
+        env:
+          VERSION: ${{ steps.semver.outputs.version }}
+          SHORT_SHA: ${{ steps.semver.outputs.short_sha }}
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          AWS_PRESENT: ${{ steps.check-aws.outputs.present }}
+        run: |
+          AWS_REGION="${AWS_REGION:-us-east-1}"
+
+          if [ "$AWS_PRESENT" != "true" ] || ! aws sts get-caller-identity >/dev/null 2>&1; then
+            {
+              echo "## Release \`${VERSION}\` publicado en GitHub"
+              echo ""
+              echo "> Aviso: Las credenciales temporales de AWS Academy no estan activas en este momento; se omitio el re-etiquetado en Amazon ECR sin afectar el GitHub Release."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          PROMOTED=()
+          for svc in ms-03-identity-auth ms-04-property-catalog nginx-gateway; do
+            REPO="roomiesmart-prod/${svc}"
+            SOURCE_TAG="prod-${SHORT_SHA}"
+
+            MANIFEST=$(aws ecr batch-get-image \
+              --repository-name "$REPO" \
+              --image-ids "imageTag=${SOURCE_TAG}" \
+              --region "$AWS_REGION" \
+              --query 'images[0].imageManifest' \
+              --output text 2>/dev/null || echo "None")
+
+            if [ -z "$MANIFEST" ] || [ "$MANIFEST" = "None" ]; then
+              SOURCE_TAG="prod-latest"
+              MANIFEST=$(aws ecr batch-get-image \
+                --repository-name "$REPO" \
+                --image-ids "imageTag=${SOURCE_TAG}" \
+                --region "$AWS_REGION" \
+                --query 'images[0].imageManifest' \
+                --output text 2>/dev/null || echo "None")
+            fi
+
+            if [ -z "$MANIFEST" ] || [ "$MANIFEST" = "None" ]; then
+              echo "::warning::No se encontro imagen base en ${REPO} (ni prod-${SHORT_SHA} ni prod-latest)."
+              PROMOTED+=("| \`${REPO}\` | No encontrada | Omitido |")
+              continue
+            fi
+
+            if aws ecr put-image \
+              --repository-name "$REPO" \
+              --image-tag "$VERSION" \
+              --image-manifest "$MANIFEST" \
+              --region "$AWS_REGION" >/dev/null 2>&1; then
+              echo "Promoted ${REPO}:${SOURCE_TAG} -> ${REPO}:${VERSION}"
+              PROMOTED+=("| \`${REPO}\` | \`${SOURCE_TAG}\` | \`${VERSION}\` |")
+            else
+              echo "Tag ${REPO}:${VERSION} ya existe (operacion idempotente)."
+              PROMOTED+=("| \`${REPO}\` | \`${SOURCE_TAG}\` | \`${VERSION}\` (existente) |")
+            fi
+          done
+
+          {
+            echo "## Release \`${VERSION}\` — Promocion SemVer en Amazon ECR"
+            echo ""
+            echo "| Repositorio ECR | Tag origen | Tag SemVer |"
+            echo "|---|---|---|"
+            for row in "${PROMOTED[@]}"; do
+              echo "$row"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
