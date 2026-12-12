@@ -22,9 +22,15 @@ variable "environment" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for running RoomieSmart containers (t3.small in QA, t3.medium in Prod)"
+  description = "EC2 instance type for running the 4 RoomieSmart microservices + RabbitMQ/Keycloak/Jaeger (minimum t3.medium / 4 GB RAM)"
   type        = string
-  default     = "t3.small"
+  default     = "t3.medium"
+}
+
+variable "bastion_instance_type" {
+  description = "EC2 instance type for the public SSH Bastion Host"
+  type        = string
+  default     = "t3.micro"
 }
 
 variable "key_name" {
@@ -33,7 +39,7 @@ variable "key_name" {
 }
 
 variable "allowed_ssh_cidr" {
-  description = "CIDR block allowed to connect via SSH (port 22)"
+  description = "CIDR block allowed to connect via SSH (port 22) to the Bastion Host"
   type        = string
   default     = "0.0.0.0/0"
 }

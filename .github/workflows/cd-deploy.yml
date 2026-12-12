@@ -6,6 +6,8 @@ on:
     paths:
       - 'services/**'
       - 'frontend/**'
+      - 'infrastructure/rabbitmq/**'
+      - 'infrastructure/identity/**'
       - 'docker-compose.ecr.yml'
   workflow_dispatch:
     inputs:
@@ -37,6 +39,8 @@ jobs:
           for df in \
             services/ms-03-identity-auth/Dockerfile \
             services/ms-04-property-catalog/Dockerfile \
+            services/ms-05-billing/Dockerfile \
+            services/ms-01-iot-ingestion/Dockerfile \
             frontend/Dockerfile; do
             if [ ! -f "$df" ]; then
               MISSING+=("$df")
@@ -50,7 +54,7 @@ jobs:
             exit 0
           fi
 
-          echo "Los 3 Dockerfiles existen; continuando con build ECR y deploy SSM."
+          echo "Los 5 Dockerfiles (4 MS + Nginx Gateway) existen; continuando con build ECR y deploy SSM."
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Resolve deployment environment and image tag
@@ -79,14 +83,19 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
 
-      - name: Ensure environment ECR repositories exist
+      - name: Ensure environment ECR repositories exist (4 MS + Nginx Gateway)
         if: steps.stack-check.outputs.ready == 'true'
         env:
           AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
           DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
         run: |
           AWS_REGION="${AWS_REGION:-us-east-1}"
-          for svc in ms-03-identity-auth ms-04-property-catalog nginx-gateway; do
+          for svc in \
+            ms-03-identity-auth \
+            ms-04-property-catalog \
+            ms-05-billing \
+            ms-01-iot-ingestion \
+            nginx-gateway; do
             REPO="roomiesmart-${DEPLOY_ENV}/${svc}"
             if ! aws ecr describe-repositories --repository-names "$REPO" --region "$AWS_REGION" >/dev/null 2>&1; then
               echo "Creating ECR repository ${REPO}..."
@@ -131,6 +140,36 @@ jobs:
                        -t "$REPO:$IMAGE_TAG" \
                        -t "$REPO:$DEPLOY_ENV-latest" \
                        ./services/ms-04-property-catalog
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:$DEPLOY_ENV-latest"
+
+      - name: Build and push MS-05 Billing (GraphQL + Saga) image
+        if: steps.stack-check.outputs.ready == 'true'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve-env.outputs.image_tag }}
+        run: |
+          REPO="$ECR_REGISTRY/roomiesmart-$DEPLOY_ENV/ms-05-billing"
+          docker build --build-arg APP_ENV="$DEPLOY_ENV" \
+                       -t "$REPO:$IMAGE_TAG" \
+                       -t "$REPO:$DEPLOY_ENV-latest" \
+                       ./services/ms-05-billing
+          docker push "$REPO:$IMAGE_TAG"
+          docker push "$REPO:$DEPLOY_ENV-latest"
+
+      - name: Build and push MS-01 IoT Ingestion (MQTT + Saga) image
+        if: steps.stack-check.outputs.ready == 'true'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          DEPLOY_ENV: ${{ steps.resolve-env.outputs.deploy_env }}
+          IMAGE_TAG: ${{ steps.resolve-env.outputs.image_tag }}
+        run: |
+          REPO="$ECR_REGISTRY/roomiesmart-$DEPLOY_ENV/ms-01-iot-ingestion"
+          docker build --build-arg APP_ENV="$DEPLOY_ENV" \
+                       -t "$REPO:$IMAGE_TAG" \
+                       -t "$REPO:$DEPLOY_ENV-latest" \
+                       ./services/ms-01-iot-ingestion
           docker push "$REPO:$IMAGE_TAG"
           docker push "$REPO:$DEPLOY_ENV-latest"
 

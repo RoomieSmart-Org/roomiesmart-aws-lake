@@ -1,7 +1,9 @@
 locals {
   ecr_repositories = {
+    ms_01         = "${var.project_name}-${var.environment}/ms-01-iot-ingestion"
     ms_03         = "${var.project_name}-${var.environment}/ms-03-identity-auth"
     ms_04         = "${var.project_name}-${var.environment}/ms-04-property-catalog"
+    ms_05         = "${var.project_name}-${var.environment}/ms-05-billing"
     nginx_gateway = "${var.project_name}-${var.environment}/nginx-gateway"
   }
 }

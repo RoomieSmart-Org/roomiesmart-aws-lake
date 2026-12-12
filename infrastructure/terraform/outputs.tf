@@ -4,18 +4,43 @@ output "environment" {
 }
 
 output "instance_id" {
-  description = "ID of the RoomieSmart EC2 instance"
+  description = "ID of the RoomieSmart application EC2 instance"
   value       = aws_instance.roomiesmart_server.id
 }
 
 output "ec2_public_ip" {
-  description = "Public IPv4 address of the RoomieSmart EC2 instance"
+  description = "Public IPv4 address of the RoomieSmart application EC2 instance"
   value       = aws_instance.roomiesmart_server.public_ip
+}
+
+output "ec2_private_ip" {
+  description = "Private IPv4 address of the RoomieSmart application EC2 instance (target for Bastion SSH jump)"
+  value       = aws_instance.roomiesmart_server.private_ip
 }
 
 output "public_ip" {
   description = "Public IPv4 address of the RoomieSmart EC2 instance (legacy alias)"
   value       = aws_instance.roomiesmart_server.public_ip
+}
+
+output "alb_dns_name" {
+  description = "DNS name of the RoomieSmart Application Load Balancer (CNAME target for Cloudflare 443)"
+  value       = aws_lb.roomiesmart_alb.dns_name
+}
+
+output "alb_url" {
+  description = "HTTP URL exposed by the RoomieSmart Application Load Balancer"
+  value       = "http://${aws_lb.roomiesmart_alb.dns_name}"
+}
+
+output "bastion_public_ip" {
+  description = "Public IPv4 address of the RoomieSmart Bastion Host"
+  value       = aws_instance.bastion.public_ip
+}
+
+output "bastion_ssh_jump_command" {
+  description = "SSH jump command through the Bastion Host to reach the application EC2"
+  value       = "ssh -i ${var.key_name}.pem -J ubuntu@${aws_instance.bastion.public_ip} ubuntu@${aws_instance.roomiesmart_server.private_ip}"
 }
 
 output "application_url" {
@@ -29,8 +54,13 @@ output "api_gateway_url" {
 }
 
 output "ssh_command" {
-  description = "SSH command to connect to the RoomieSmart EC2 instance"
-  value       = "ssh -i ${var.key_name}.pem ubuntu@${aws_instance.roomiesmart_server.public_ip}"
+  description = "SSH command via Bastion Host (direct SSH to app EC2 is blocked by Security Group)"
+  value       = "ssh -i ${var.key_name}.pem -J ubuntu@${aws_instance.bastion.public_ip} ubuntu@${aws_instance.roomiesmart_server.private_ip}"
+}
+
+output "ecr_ms_01_repository_url" {
+  description = "Amazon ECR repository URL for ms-01-iot-ingestion"
+  value       = aws_ecr_repository.services["ms_01"].repository_url
 }
 
 output "ecr_ms_03_repository_url" {
@@ -41,6 +71,11 @@ output "ecr_ms_03_repository_url" {
 output "ecr_ms_04_repository_url" {
   description = "Amazon ECR repository URL for ms-04-property-catalog"
   value       = aws_ecr_repository.services["ms_04"].repository_url
+}
+
+output "ecr_ms_05_repository_url" {
+  description = "Amazon ECR repository URL for ms-05-billing"
+  value       = aws_ecr_repository.services["ms_05"].repository_url
 }
 
 output "ecr_nginx_gateway_repository_url" {

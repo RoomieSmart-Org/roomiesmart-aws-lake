@@ -21,16 +21,18 @@ flowchart TB
         MOB["Mobile App (Capacitor Android)<br/>clients/mobile/"]
     end
 
-    subgraph EC2["AWS EC2 (Ubuntu 24.04 — Red Docker: roomiesmart-net)"]
-        NGINX["nginx-gateway (:80)<br/>/api/v1/properties y /api/v1/properties/* -> :8084"]
+    subgraph EC2["AWS EC2 t3.medium (Ubuntu 24.04 — Red Docker: roomiesmart-net)"]
+        NGINX["nginx-gateway (:80)<br/>Cloudflare 443 -> ALB -> Nginx<br/>/api/v1/properties* -> :8084"]
         MS03["ms-03-identity-auth (:8083)<br/>Emisor de JWT HS256<br/>(claims: sub, email, role, type)"]
-        MS04["ms-04-property-catalog (:8084)<br/>Spring Boot 3 / Java 21<br/>Validacion JWT + RBAC"]
+        MS04["ms-04-property-catalog (:8084)<br/>Spring Boot 3 / Java 21<br/>Validacion JWT + RBAC + OTel v2.10.0"]
+        MS05["ms-05-billing (:8085)<br/>Valida propiedades con Resilience4j"]
         PG[("postgres:16-alpine (:5432)<br/>Tabla: properties<br/>Volumen: postgres_data")]
+        JAEGER["Jaeger 1.60 (:4318 / :16686)<br/>Trazas distribuidas OTLP"]
     end
 
     subgraph CICD["Pipeline CI/CD y Entrega sin SSH"]
-        GHA["GitHub Actions<br/>ci-cd-prod.yml (4 Quality Gates)"]
-        ECR["Amazon ECR<br/>roomiesmart/ms-04-property-catalog<br/>(:sha, :env, :latest)"]
+        GHA["GitHub Actions<br/>ci-pr-quality-gates.yml + cd-deploy.yml"]
+        ECR["Amazon ECR<br/>roomiesmart-qa|prod/ms-04-property-catalog<br/>(:env-sha, :env-latest, :vX.Y.Z)"]
         SSM["AWS Systems Manager (SSM)<br/>AWS-RunShellScript (Zero-SSH)"]
     end
 
@@ -40,8 +42,10 @@ flowchart TB
 
     NGINX -->|"POST /api/v1/auth/login"| MS03
     NGINX -->|"GET/POST/PUT/DELETE /api/v1/properties*"| MS04
+    MS05 -->|"GET /api/v1/properties/{id} (Retry + CB)"| MS04
     MS03 -.->|"Secreto compartido JWT_SECRET<br/>(validacion stateless)"| MS04
     MS04 -->|"JPA / JDBC (Resilience4j)"| PG
+    MS04 -.->|"OTLP HTTP :4318"| JAEGER
 
     GHA -->|"docker push"| ECR
     GHA -->|"aws ssm send-command"| SSM

@@ -1,5 +1,16 @@
 data "aws_caller_identity" "current" {}
 
+data "aws_vpc" "default" {
+  default = true
+}
+
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
+  }
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -22,18 +33,27 @@ data "aws_ami" "ubuntu" {
 
 resource "aws_security_group" "roomiesmart_sg" {
   name        = "${var.project_name}-${var.environment}-sg"
-  description = "Security group for RoomieSmart ${var.environment} EC2 server (SSH, HTTP, HTTPS)"
+  description = "Security group for RoomieSmart ${var.environment} EC2 server (SSH only via Bastion SG, HTTP via ALB/API Gateway)"
+  vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "SSH access"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.allowed_ssh_cidr]
+    description     = "SSH access strictly from Bastion Host Security Group"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [aws_security_group.bastion_sg.id]
   }
 
   ingress {
-    description = "HTTP access for Nginx API Gateway and Amazon API Gateway proxy"
+    description     = "HTTP access from Application Load Balancer Security Group"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  ingress {
+    description = "HTTP access for Amazon API Gateway HTTP proxy"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"

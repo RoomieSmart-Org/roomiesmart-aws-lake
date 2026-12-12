@@ -34,6 +34,10 @@ jobs:
               - 'services/ms-03-identity-auth/**'
             ms04:
               - 'services/ms-04-property-catalog/**'
+            ms05:
+              - 'services/ms-05-billing/**'
+            ms01:
+              - 'services/ms-01-iot-ingestion/**'
             frontend:
               - 'frontend/**'
             desktop:
@@ -53,12 +57,16 @@ jobs:
             integration:
               - 'tests/**'
               - 'docker-compose.prod.yml'
+              - 'infrastructure/rabbitmq/**'
+              - 'infrastructure/identity/**'
 
       - name: Build dynamic targets JSON array
         id: matrix
         env:
           F_MS03: ${{ steps.filter.outputs.ms03 }}
           F_MS04: ${{ steps.filter.outputs.ms04 }}
+          F_MS05: ${{ steps.filter.outputs.ms05 }}
+          F_MS01: ${{ steps.filter.outputs.ms01 }}
           F_FRONTEND: ${{ steps.filter.outputs.frontend }}
           F_DESKTOP: ${{ steps.filter.outputs.desktop }}
           F_MOBILE: ${{ steps.filter.outputs.mobile }}
@@ -75,6 +83,10 @@ jobs:
               targets.append("ms-03-unit")
           if os.environ.get("F_MS04") == "true":
               targets.append("ms-04-unit")
+          if os.environ.get("F_MS05") == "true":
+              targets.append("ms-05-unit")
+          if os.environ.get("F_MS01") == "true":
+              targets.append("ms-01-unit")
           if os.environ.get("F_FRONTEND") == "true":
               targets.append("frontend-build")
           if os.environ.get("F_DESKTOP") == "true":
@@ -90,7 +102,7 @@ jobs:
 
           app_or_tests_changed = any(
               os.environ.get(k) == "true"
-              for k in ("F_INTEGRATION", "F_MS03", "F_MS04", "F_FRONTEND")
+              for k in ("F_INTEGRATION", "F_MS03", "F_MS04", "F_MS05", "F_MS01", "F_FRONTEND")
           )
           full_stack_present = all(
               os.path.exists(p)
@@ -99,6 +111,8 @@ jobs:
                   "tests/functional",
                   "services/ms-03-identity-auth",
                   "services/ms-04-property-catalog",
+                  "services/ms-05-billing",
+                  "services/ms-01-iot-ingestion",
                   "frontend",
               )
           )
@@ -154,6 +168,38 @@ jobs:
       - name: Run MS-04 Property Catalog Unit Tests
         if: matrix.target == 'ms-04-unit'
         run: mvn -f services/ms-04-property-catalog/pom.xml clean test -B
+
+      # --- Target: ms-05-unit ---
+      - name: Set up Java 21 (MS-05)
+        if: matrix.target == 'ms-05-unit'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run MS-05 Billing Unit Tests
+        if: matrix.target == 'ms-05-unit'
+        run: |
+          mkdir -p ~/.m2
+          printf '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>\n' > ~/.m2/settings.xml
+          mvn -f services/ms-05-billing/pom.xml clean test -B
+
+      # --- Target: ms-01-unit ---
+      - name: Set up Java 21 (MS-01)
+        if: matrix.target == 'ms-01-unit'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run MS-01 IoT Ingestion Unit Tests
+        if: matrix.target == 'ms-01-unit'
+        run: |
+          mkdir -p ~/.m2
+          printf '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>\n' > ~/.m2/settings.xml
+          mvn -f services/ms-01-iot-ingestion/pom.xml clean test -B
 
       # --- Target: frontend-build ---
       - name: Set up Node.js 20 (Frontend)
@@ -240,6 +286,8 @@ jobs:
               "docs/architecture/README.md",
               "docs/architecture/ms-03-identity-auth.md",
               "docs/architecture/ms-04-property-catalog.md",
+              "docs/architecture/ms-05-billing.md",
+              "docs/architecture/ms-01-iot-ingestion.md",
           ]
           for path in required:
               assert os.path.isfile(path), f"Missing required doc: {path}"
@@ -268,6 +316,10 @@ jobs:
           if [ -f infrastructure/terraform/bootstrap-state.sh ]; then
             bash -n infrastructure/terraform/bootstrap-state.sh
             echo "OK: bootstrap-state.sh syntax valid."
+          fi
+          if [ -f scripts/test-bastion.sh ]; then
+            bash -n scripts/test-bastion.sh
+            echo "OK: scripts/test-bastion.sh syntax valid."
           fi
 
       # --- Target: ci-compose ---
@@ -321,34 +373,52 @@ jobs:
           POSTGRES_USER=roomiesmart_ci
           POSTGRES_PASSWORD=CiPassword123!
           JWT_SECRET=Um9vbWllU21hcnRTdXBlclNlY3JldEtleUZvckNpVGVzdHMyMDI2IQ==
+          ALLOWED_ORIGINS=*
           CORS_ALLOWED_ORIGINS=*
           JPA_DDL_AUTO=update
+          RABBITMQ_USERNAME=guest
+          RABBITMQ_PASSWORD=guest
+          LDAP_ADMIN_PASSWORD=AdminPass123!
+          LDAP_READONLY_PASSWORD=ReadonlyPass123!
+          KEYCLOAK_ADMIN=admin
+          KEYCLOAK_ADMIN_PASSWORD=admin123
           N8N_LOGIN_WEBHOOK_URL=
           EOF
 
+          # Build sequentially to avoid concurrent Maven Central rate limits
           docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-03-identity-auth
           docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-04-property-catalog
+          docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-05-billing
+          docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-01-iot-ingestion
           docker compose -f docker-compose.prod.yml --env-file .env.ci build nginx-gateway
           docker compose -f docker-compose.prod.yml --env-file .env.ci up -d
 
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             if curl -fsS http://localhost/ >/dev/null 2>&1 \
               && curl -fsS http://localhost/api/v1/auth/ping >/dev/null 2>&1 \
-              && curl -fsS http://localhost/api/v1/properties/ping >/dev/null 2>&1; then
-              echo "RoomieSmart stack is ready!"
+              && curl -fsS http://localhost/api/v1/properties/ping >/dev/null 2>&1 \
+              && curl -fsS http://localhost/api/v1/billing/ping >/dev/null 2>&1 \
+              && curl -fsS http://localhost/api/v1/billing/actuator/health >/dev/null 2>&1 \
+              && curl -fsS http://localhost/api/v1/iot/ping >/dev/null 2>&1 \
+              && docker exec roomiesmart-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1 \
+              && curl -fsS http://localhost/auth/realms/roomiesmart/.well-known/openid-configuration >/dev/null 2>&1 \
+              && curl -fsS http://localhost:16686/api/services >/dev/null 2>&1; then
+              echo "RoomieSmart full stack (4 MS + RabbitMQ + Keycloak/OpenLDAP + Jaeger) is ready!"
               exit 0
             fi
-            echo "Waiting for stack readiness ($i/60)..."
+            echo "Waiting for full stack readiness ($i/90)..."
             sleep 3
           done
           echo "Stack failed to become ready in time."
+          docker compose -f docker-compose.prod.yml --env-file .env.ci ps
           docker compose -f docker-compose.prod.yml --env-file .env.ci logs --tail=120
           exit 1
 
-      - name: Run Functional & RBAC API Tests
+      - name: Run Functional, RBAC, GraphQL, Saga, IoT, Keycloak & Jaeger Tests
         if: matrix.target == 'integration-e2e-load'
         env:
           BASE_URL: http://localhost
+          JAEGER_URL: http://localhost:16686
         run: node --test tests/functional/api.functional.test.mjs
 
       - name: Run Playwright E2E Tests (Chromium)

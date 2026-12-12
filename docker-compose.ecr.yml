@@ -29,6 +29,79 @@ services:
     networks:
       - roomiesmart-net
 
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: roomiesmart-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "1883:1883"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - ./infrastructure/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - roomiesmart-net
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: roomiesmart-jaeger
+    restart: unless-stopped
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - roomiesmart-net
+
+  openldap:
+    image: osixia/openldap:1.5.0
+    container_name: roomiesmart-openldap
+    restart: unless-stopped
+    command: ["--copy-service"]
+    environment:
+      LDAP_ORGANISATION: "RoomieSmart"
+      LDAP_DOMAIN: "roomiesmart.local"
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:-AdminPass123!}
+      LDAP_READONLY_USER: "true"
+      LDAP_READONLY_USER_USERNAME: "readonly"
+      LDAP_READONLY_USER_PASSWORD: ${LDAP_READONLY_PASSWORD:-ReadonlyPass123!}
+      LDAP_TLS: "false"
+    volumes:
+      - ./infrastructure/identity/openldap/bootstrap.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-roomiesmart.ldif:ro
+    networks:
+      - roomiesmart-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    container_name: roomiesmart-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      - openldap
+    ports:
+      - "8080:8080"
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin123}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_APPEND: "-Xms128m -Xmx384m"
+    volumes:
+      - ./infrastructure/identity/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    networks:
+      - roomiesmart-net
+
   ms-03-identity-auth:
     image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/ms-03-identity-auth:${IMAGE_TAG:-prod-latest}
     container_name: roomiesmart-ms-03
@@ -38,6 +111,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      jaeger:
+        condition: service_started
     environment:
       SPRING_DATA_REDIS_HOST: redis
       REDIS_HOST: redis
@@ -47,8 +122,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
       JWT_SECRET: ${JWT_SECRET}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      CORS_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ALLOWED_ORIGINS:-*}}
       N8N_LOGIN_WEBHOOK_URL: ${N8N_LOGIN_WEBHOOK_URL:-http://n8n:5678/webhook/login-alert}
+      OTEL_SDK_DISABLED: "false"
+      OTEL_SERVICE_NAME: ms-03-identity-auth
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
     networks:
       - roomiesmart-net
 
@@ -59,13 +141,95 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      jaeger:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
       JWT_SECRET: ${JWT_SECRET}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      CORS_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ALLOWED_ORIGINS:-*}}
+      OTEL_SDK_DISABLED: "false"
+      OTEL_SERVICE_NAME: ms-04-property-catalog
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+    networks:
+      - roomiesmart-net
+
+  ms-05-billing:
+    image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/ms-05-billing:${IMAGE_TAG:-prod-latest}
+    container_name: roomiesmart-ms-05
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      ms-04-property-catalog:
+        condition: service_started
+      jaeger:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      PROPERTY_CATALOG_URL: http://ms-04-property-catalog:8084
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ALLOWED_ORIGINS:-*}}
+      OTEL_SDK_DISABLED: "false"
+      OTEL_SERVICE_NAME: ms-05-billing
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+    networks:
+      - roomiesmart-net
+
+  ms-01-iot-ingestion:
+    image: ${ECR_REGISTRY}/roomiesmart-${DEPLOY_ENV:-prod}/ms-01-iot-ingestion:${IMAGE_TAG:-prod-latest}
+    container_name: roomiesmart-ms-01
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      IOT_MQTT_ENABLED: "true"
+      MQTT_BROKER_URL: tcp://rabbitmq:1883
+      MQTT_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      MQTT_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-${CORS_ALLOWED_ORIGINS:-*}}
+      OTEL_SDK_DISABLED: "false"
+      OTEL_SERVICE_NAME: ms-01-iot-ingestion
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
     networks:
       - roomiesmart-net
 
@@ -78,6 +242,9 @@ services:
     depends_on:
       - ms-03-identity-auth
       - ms-04-property-catalog
+      - ms-05-billing
+      - ms-01-iot-ingestion
+      - keycloak
     networks:
       - roomiesmart-net
 
@@ -92,9 +259,22 @@ services:
       N8N_PORT: 5678
       N8N_SECURE_COOKIE: "false"
       GENERIC_TIMEZONE: America/Guayaquil
-      NODE_OPTIONS: --max-old-space-size=384
+      NODE_OPTIONS: --max-old-space-size=256
     volumes:
       - n8n_data:/home/node/.n8n
+    networks:
+      - roomiesmart-net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: roomiesmart-cloudflared
+    restart: unless-stopped
+    profiles: ["cloudflare"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - nginx-gateway
     networks:
       - roomiesmart-net
 
