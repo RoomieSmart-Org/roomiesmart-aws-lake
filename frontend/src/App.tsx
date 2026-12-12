@@ -147,12 +147,12 @@ export function App() {
 
   if (isCheckingSession) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-4 text-slate-200">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-500 shadow-lg shadow-indigo-500/20">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-slate-700">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-700 shadow-sm">
           <Building2 className="h-6 w-6 text-white" />
         </div>
-        <div className="mt-4 flex items-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+        <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
           <span>Verificando sesión...</span>
         </div>
       </div>

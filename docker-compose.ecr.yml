@@ -44,9 +44,10 @@ services:
       - ./infrastructure/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      start_period: 90s
       interval: 10s
-      timeout: 5s
-      retries: 10
+      timeout: 10s
+      retries: 18
     networks:
       - roomiesmart-net
 
@@ -130,7 +131,7 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx256m"
     networks:
       - roomiesmart-net
 
@@ -156,7 +157,7 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx256m"
     networks:
       - roomiesmart-net
 
@@ -192,7 +193,7 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx256m"
     networks:
       - roomiesmart-net
 
@@ -229,7 +230,7 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_METRICS_EXPORTER: none
       OTEL_LOGS_EXPORTER: none
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx256m"
     networks:
       - roomiesmart-net
 
@@ -252,6 +253,7 @@ services:
     image: n8nio/n8n:latest
     container_name: roomiesmart-n8n
     restart: unless-stopped
+    profiles: ["reporting"]
     ports:
       - "5678:5678"
     environment:
@@ -259,7 +261,8 @@ services:
       N8N_PORT: 5678
       N8N_SECURE_COOKIE: "false"
       GENERIC_TIMEZONE: America/Guayaquil
-      NODE_OPTIONS: --max-old-space-size=256
+      NODE_OPTIONS: --max-old-space-size=512
+      N8N_RUNNERS_ENABLED: "false"
     volumes:
       - n8n_data:/home/node/.n8n
     networks:

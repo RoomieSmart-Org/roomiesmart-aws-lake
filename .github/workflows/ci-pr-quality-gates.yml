@@ -403,10 +403,10 @@ jobs:
               && docker exec roomiesmart-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1 \
               && curl -fsS http://localhost/auth/realms/roomiesmart/.well-known/openid-configuration >/dev/null 2>&1 \
               && curl -fsS http://localhost:16686/api/services >/dev/null 2>&1; then
-              echo "RoomieSmart full stack (4 MS + RabbitMQ + Keycloak/OpenLDAP + Jaeger) is ready!"
+              echo "RoomieSmart full stack (4 MS + RabbitMQ + Keycloak/OpenLDAP + Jaeger) is ready in $((i * 3))s!"
               exit 0
             fi
-            echo "Waiting for full stack readiness ($i/90)..."
+            echo "Waiting for full stack readiness ($i/90 — $((i * 3))s/270s)..."
             sleep 3
           done
           echo "Stack failed to become ready in time."

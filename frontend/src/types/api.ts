@@ -56,6 +56,51 @@ export interface PropertyFiltersState {
   maxPrice: string;
 }
 
+export type InvoiceStatus = 'PENDING' | 'CONFIRMED' | 'COMPENSATED' | 'PAID';
+
+export interface Invoice {
+  id: string;
+  propertyId: string;
+  userId: string;
+  amount: number;
+  description?: string | null;
+  meterReadingId?: string | null;
+  status: InvoiceStatus;
+  compensationReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateInvoiceInput {
+  propertyId: string;
+  amount: number;
+  description?: string;
+  meterReadingId?: string;
+}
+
+export type MeterType = 'ELECTRICITY' | 'WATER' | 'TEMPERATURE';
+
+export type AlertLevel = 'NORMAL' | 'WARNING' | 'CRITICAL';
+
+export interface MeterReading {
+  id: string;
+  propertyId: string;
+  deviceId: string;
+  meterType: MeterType;
+  value: number;
+  unit: string;
+  alertLevel: AlertLevel;
+  recordedAt: string;
+}
+
+export interface IngestReadingPayload {
+  propertyId: string;
+  deviceId: string;
+  meterType: MeterType;
+  value: number;
+  unit?: string;
+}
+
 export interface BackendErrorResponse {
   error?: string;
   message?: string;
