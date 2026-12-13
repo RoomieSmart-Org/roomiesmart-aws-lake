@@ -82,3 +82,9 @@ variable "api_throttling_rate_limit" {
     error_message = "api_throttling_rate_limit debe ser mayor o igual a 1."
   }
 }
+
+variable "manage_datalake_bucket" {
+  description = "Whether Terraform manages the S3 Data Lake bucket (disable in AWS Academy QA if SCP denies GetBucketObjectLockConfiguration)"
+  type        = bool
+  default     = true
+}

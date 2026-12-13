@@ -11,3 +11,4 @@ iam_instance_profile       = "LabInstanceProfile"
 ecr_image_retention_count  = 5
 api_throttling_burst_limit = 50
 api_throttling_rate_limit  = 25
+manage_datalake_bucket     = false

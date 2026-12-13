@@ -92,5 +92,5 @@ output "ecr_repository_urls" {
 
 output "datalake_bucket_name" {
   description = "Name of the environment-specific Amazon S3 Data Lake bucket"
-  value       = aws_s3_bucket.datalake.bucket
+  value       = var.manage_datalake_bucket ? aws_s3_bucket.datalake[0].bucket : "${var.project_name}-datalake-${var.environment}-${data.aws_caller_identity.current.account_id}"
 }

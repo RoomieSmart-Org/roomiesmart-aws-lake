@@ -118,6 +118,8 @@ resource "aws_instance" "roomiesmart_server" {
 }
 
 resource "aws_s3_bucket" "datalake" {
+  count = var.manage_datalake_bucket ? 1 : 0
+
   bucket        = "${var.project_name}-datalake-${var.environment}-${data.aws_caller_identity.current.account_id}"
   force_destroy = var.environment == "qa"
 
@@ -130,7 +132,9 @@ resource "aws_s3_bucket" "datalake" {
 }
 
 resource "aws_s3_bucket_versioning" "datalake" {
-  bucket = aws_s3_bucket.datalake.id
+  count = var.manage_datalake_bucket ? 1 : 0
+
+  bucket = aws_s3_bucket.datalake[0].id
 
   versioning_configuration {
     status = "Enabled"
@@ -138,7 +142,9 @@ resource "aws_s3_bucket_versioning" "datalake" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "datalake" {
-  bucket = aws_s3_bucket.datalake.id
+  count = var.manage_datalake_bucket ? 1 : 0
+
+  bucket = aws_s3_bucket.datalake[0].id
 
   rule {
     apply_server_side_encryption_by_default {
@@ -148,7 +154,9 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "datalake" {
 }
 
 resource "aws_s3_bucket_public_access_block" "datalake" {
-  bucket = aws_s3_bucket.datalake.id
+  count = var.manage_datalake_bucket ? 1 : 0
+
+  bucket = aws_s3_bucket.datalake[0].id
 
   block_public_acls       = true
   block_public_policy     = true
