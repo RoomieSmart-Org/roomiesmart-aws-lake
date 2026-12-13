@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RoomieSmart — Configurar Servidor</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background-color: #0f172a;
+        background-image:
+          radial-gradient(circle at 18% 18%, rgba(99, 102, 241, 0.18), transparent 38%),
+          radial-gradient(circle at 82% 12%, rgba(16, 185, 129, 0.14), transparent 34%);
+        color: #f8fafc;
+      }
+      .card {
+        width: 100%;
+        max-width: 480px;
+        background-color: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 20px;
+        padding: 32px;
+        box-shadow: 0 24px 60px rgba(2, 6, 23, 0.6);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      .logo {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        background: linear-gradient(135deg, #6366f1, #10b981);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 18px;
+        color: #ffffff;
+        flex-shrink: 0;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+      h1 span {
+        color: #818cf8;
+      }
+      .subtitle {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #cbd5e1;
+      }
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #475569;
+        background-color: #0f172a;
+        color: #f8fafc;
+        font-size: 14px;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      input::placeholder {
+        color: #64748b;
+      }
+      input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28);
+      }
+      input:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      button {
+        width: 100%;
+        margin-top: 16px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        border: none;
+        background-color: #4f46e5;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease, opacity 0.15s ease;
+      }
+      button:hover:not(:disabled) {
+        background-color: #6366f1;
+      }
+      button:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+      .status {
+        display: none;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 1.45;
+        border: 1px solid transparent;
+      }
+      .status.visible {
+        display: block;
+      }
+      .status.info {
+        background: rgba(99, 102, 241, 0.14);
+        border-color: rgba(129, 140, 248, 0.4);
+        color: #e0e7ff;
+      }
+      .status.success {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(52, 211, 153, 0.4);
+        color: #d1fae5;
+      }
+      .status.error {
+        background: rgba(244, 63, 94, 0.14);
+        border-color: rgba(251, 113, 133, 0.45);
+        color: #fecdd3;
+      }
+      .footer {
+        margin-top: 22px;
+        padding-top: 16px;
+        border-top: 1px solid #334155;
+        font-size: 12px;
+        color: #94a3b8;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      kbd {
+        background-color: #0f172a;
+        border: 1px solid #475569;
+        border-radius: 6px;
+        padding: 2px 6px;
+        color: #e2e8f0;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <div class="logo">RS</div>
+        <div>
+          <h1>Roomie<span>Smart</span> Desktop</h1>
+          <p class="subtitle">Conexión dinámica al servidor AWS EC2</p>
+        </div>
+      </div>
+
+      <form id="configForm">
+        <label for="serverUrl">IP pública o URL del servidor</label>
+        <input
+          id="serverUrl"
+          type="text"
+          required
+          placeholder="54.x.x.x o http://54.x.x.x"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <button id="connectBtn" type="submit">Probar y conectar</button>
+      </form>
+
+      <div id="statusBox" class="status" role="status" aria-live="polite"></div>
+
+      <div class="footer">
+        <span>Cambiar IP en cualquier momento:</span>
+        <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> · Menú <strong>Servidor</strong></span>
+      </div>
+    </main>
+
+    <script>
+      const form = document.getElementById('configForm');
+      const urlInput = document.getElementById('serverUrl');
+      const connectBtn = document.getElementById('connectBtn');
+      const statusBox = document.getElementById('statusBox');
+
+      function setStatus(type, message) {
+        if (!message) {
+          statusBox.className = 'status';
+          statusBox.textContent = '';
+          return;
+        }
+        statusBox.className = `status visible ${type}`;
+        statusBox.textContent = message;
+      }
+
+      function setBusy(busy) {
+        urlInput.disabled = busy;
+        connectBtn.disabled = busy;
+        connectBtn.textContent = busy ? 'Probando conexión...' : 'Probar y conectar';
+      }
+
+      async function init() {
+        try {
+          if (!window.roomieConfig) return;
+          const cfg = await window.roomieConfig.getConfig();
+          if (cfg && cfg.serverUrl) {
+            urlInput.value = cfg.serverUrl;
+          }
+          if (cfg && cfg.lastError) {
+            const isInitialPrompt = cfg.lastError.startsWith('Ingresa la IP');
+            setStatus(isInitialPrompt ? 'info' : 'error', cfg.lastError);
+          }
+          urlInput.focus();
+        } catch (err) {
+          setStatus('error', `No se pudo leer la configuración local: ${err.message}`);
+        }
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const rawValue = urlInput.value.trim();
+        if (!rawValue) {
+          setStatus('error', 'Ingresa la IP pública o URL del servidor EC2.');
+          urlInput.focus();
+          return;
+        }
+
+        setBusy(true);
+        setStatus('info', 'Verificando conexión con el servidor (máx. 3 segundos)...');
+
+        try {
+          const result = await window.roomieConfig.saveServerUrl(rawValue);
+          if (result && result.ok) {
+            setStatus('success', `¡Conexión exitosa con ${result.serverUrl}! Abriendo RoomieSmart...`);
+          } else {
+            setStatus('error', (result && result.error) || 'No se pudo conectar con el servidor.');
+            setBusy(false);
+          }
+        } catch (err) {
+          setStatus('error', `Error al probar la conexión: ${err.message}`);
+          setBusy(false);
+        }
+      });
+
+      init();
+    </script>
+  </body>
+</html>

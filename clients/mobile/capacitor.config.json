@@ -1,0 +1,10 @@
+{
+  "appId": "com.roomiesmart.app",
+  "appName": "RoomieSmart",
+  "webDir": "www",
+  "server": {
+    "allowNavigation": ["*"],
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}

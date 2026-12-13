@@ -1,0 +1,75 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: ms-03-identity-auth
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:roomiesmart_db}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:roomiesmart}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:localpassword123}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      defaultService:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      userRepository:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+  retry:
+    instances:
+      defaultService:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+      userRepository:
+        maxAttempts: 3
+        waitDuration: 500ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+  timelimiter:
+    instances:
+      defaultService:
+        timeoutDuration: 3s
+      userRepository:
+        timeoutDuration: 3s
+security:
+  jwt:
+    # En AWS (ECS/Fargate) se inyectará por AWS Secrets Manager
+    secret: ${JWT_SECRET:Um9vbWllU21hcnRTdXBlclNlY3JldEtleUZvckxvY2FsRGV2MjAyNiE=}
+    access-token-expiration-seconds: 3600
+    refresh-token-expiration-seconds: 604800
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+
+n8n:
+  webhook:
+    login-url: ${N8N_LOGIN_WEBHOOK_URL:}
+
