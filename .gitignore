@@ -9,15 +9,38 @@ target/
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
 *.tfvars
+!*.tfvars.example
+!infrastructure/terraform/qa.tfvars
+!infrastructure/terraform/prod.tfvars
 crash.log
 override.tf
 
 # Variables de entorno y secretos
 .env
 .env.local
+.env.prod
+.env.ci
+.env.*.local
 *.pem
 *.key
+
+# Reportes y artefactos temporales de pruebas QA
+tests/load/summary.json
+tests/e2e/playwright-report/
+tests/e2e/test-results/
+
+# Node & Turborepo
+node_modules/
+.turbo/
+
+# Clientes Desktop y Mobile
+clients/**/node_modules/
+clients/desktop/dist-electron/
+clients/mobile/android/app/build/
+*.exe
+*.apk
 
 # IDEs y Sistema Operativo
 .idea/
@@ -25,3 +48,4 @@ override.tf
 .vscode/
 .DS_Store
 Thumbs.db
+ANTIGRAVITY_CONTEXT.md
