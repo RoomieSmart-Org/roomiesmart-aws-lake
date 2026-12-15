@@ -25,6 +25,7 @@ import type {
 interface IotMetersPanelProps {
   token: string;
   properties: Property[];
+  canManage: boolean;
   onSessionExpired: () => void;
   onNotify: (type: 'success' | 'error', message: string) => void;
   onAlertsUpdated?: (alerts: MeterReading[]) => void;
@@ -347,6 +348,7 @@ function ConsumptionTrendChart({
 export function IotMetersPanel({
   token,
   properties,
+  canManage,
   onSessionExpired,
   onNotify,
   onAlertsUpdated,
@@ -461,12 +463,14 @@ export function IotMetersPanel({
     : 'Todas las propiedades';
 
   const openModal = () => {
+    if (!canManage) return;
     setFormError(null);
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
     const trimmedProp = propertyId.trim();
     const numericVal = Number(value);
 
@@ -554,14 +558,16 @@ export function IotMetersPanel({
             />
             Actualizar
           </button>
-          <button
-            type="button"
-            onClick={openModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-          >
-            <Plus className="h-4 w-4" />
-            Registrar lectura
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={openModal}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            >
+              <Plus className="h-4 w-4" />
+              Registrar lectura
+            </button>
+          )}
         </div>
       </div>
 
@@ -660,14 +666,16 @@ export function IotMetersPanel({
             <p className="text-sm text-slate-500">
               Aún no hay lecturas registradas para esta propiedad.
             </p>
-            <button
-              type="button"
-              onClick={openModal}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-            >
-              <Plus className="h-4 w-4" />
-              Registrar primera lectura
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={openModal}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+              >
+                <Plus className="h-4 w-4" />
+                Registrar primera lectura
+              </button>
+            )}
           </div>
         ) : filteredReadings.length === 0 ? (
           <div className="px-5 py-12 text-center">
@@ -788,7 +796,7 @@ export function IotMetersPanel({
       </section>
 
       {/* On-demand Meter Reading Modal */}
-      {isModalOpen && (
+      {canManage && isModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
           role="dialog"

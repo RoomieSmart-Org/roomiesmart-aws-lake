@@ -528,6 +528,7 @@ export function DashboardPage({
             <BillingPanel
               token={token}
               properties={properties}
+              canManage={canManageProperties}
               onSessionExpired={onSessionExpired}
               onNotify={showToast}
               onInvoicesUpdated={setInvoices}
@@ -538,6 +539,7 @@ export function DashboardPage({
             <IotMetersPanel
               token={token}
               properties={properties}
+              canManage={canManageProperties}
               onSessionExpired={onSessionExpired}
               onNotify={showToast}
               onAlertsUpdated={setIotAlerts}

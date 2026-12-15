@@ -22,6 +22,7 @@ import type { Invoice, InvoiceStatus, Property } from '../types/api';
 interface BillingPanelProps {
   token: string;
   properties: Property[];
+  canManage: boolean;
   onSessionExpired: () => void;
   onNotify: (type: 'success' | 'error', message: string) => void;
   onInvoicesUpdated?: (invoices: Invoice[]) => void;
@@ -77,6 +78,7 @@ function formatPropertyFallback(propertyId: string): string {
 export function BillingPanel({
   token,
   properties,
+  canManage,
   onSessionExpired,
   onNotify,
   onInvoicesUpdated,
@@ -191,12 +193,14 @@ export function BillingPanel({
   }, [filteredInvoices]);
 
   const openModal = () => {
+    if (!canManage) return;
     setFormError(null);
     setIsModalOpen(true);
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
     const trimmedProp = propertyId.trim();
     const numericAmount = Number(amount);
 
@@ -245,6 +249,7 @@ export function BillingPanel({
   };
 
   const handleMarkPaid = async (invoiceId: string) => {
+    if (!canManage) return;
     setPayingInvoiceId(invoiceId);
     setError(null);
     try {
@@ -295,14 +300,16 @@ export function BillingPanel({
             />
             Actualizar
           </button>
-          <button
-            type="button"
-            onClick={openModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-          >
-            <Plus className="h-4 w-4" />
-            Emitir factura
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={openModal}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            >
+              <Plus className="h-4 w-4" />
+              Emitir factura
+            </button>
+          )}
         </div>
       </div>
 
@@ -388,14 +395,16 @@ export function BillingPanel({
             <p className="text-sm text-slate-500">
               No existen facturas emitidas todavía.
             </p>
-            <button
-              type="button"
-              onClick={openModal}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-            >
-              <Plus className="h-4 w-4" />
-              Emitir primera factura
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={openModal}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+              >
+                <Plus className="h-4 w-4" />
+                Emitir primera factura
+              </button>
+            )}
           </div>
         ) : filteredInvoices.length === 0 ? (
           <div className="px-5 py-12 text-center">
@@ -463,7 +472,7 @@ export function BillingPanel({
                       </p>
                     )}
 
-                    {invoice.status === 'CONFIRMED' && (
+                    {canManage && invoice.status === 'CONFIRMED' && (
                       <button
                         type="button"
                         disabled={isPaying}
@@ -550,7 +559,7 @@ export function BillingPanel({
                           )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
-                          {invoice.status === 'CONFIRMED' ? (
+                          {canManage && invoice.status === 'CONFIRMED' ? (
                             <button
                               type="button"
                               disabled={isPaying}
@@ -584,7 +593,7 @@ export function BillingPanel({
       </section>
 
       {/* On-demand Invoice Creation Modal */}
-      {isModalOpen && (
+      {canManage && isModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
           role="dialog"
