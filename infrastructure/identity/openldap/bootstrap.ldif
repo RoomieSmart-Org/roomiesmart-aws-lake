@@ -1,0 +1,66 @@
+# RoomieSmart Corporate Directory (OpenLDAP / Active Directory equivalent)
+# Base DN: dc=roomiesmart,dc=local
+
+dn: ou=users,dc=roomiesmart,dc=local
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=roomiesmart,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+# Test Users
+dn: uid=admin.roomie,ou=users,dc=roomiesmart,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: admin.roomie
+cn: Admin RoomieSmart
+sn: RoomieSmart
+givenName: Admin
+mail: admin.roomie@roomiesmart.local
+userPassword: Roomie@2026!
+
+dn: uid=landlord.roomie,ou=users,dc=roomiesmart,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: landlord.roomie
+cn: Landlord RoomieSmart
+sn: RoomieSmart
+givenName: Landlord
+mail: landlord.roomie@roomiesmart.local
+userPassword: Roomie@2026!
+
+dn: uid=tenant.roomie,ou=users,dc=roomiesmart,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: tenant.roomie
+cn: Tenant RoomieSmart
+sn: RoomieSmart
+givenName: Tenant
+mail: tenant.roomie@roomiesmart.local
+userPassword: Roomie@2026!
+
+# RBAC Groups
+dn: cn=ADMIN,ou=groups,dc=roomiesmart,dc=local
+objectClass: groupOfNames
+cn: ADMIN
+description: RoomieSmart Platform Administrators
+member: uid=admin.roomie,ou=users,dc=roomiesmart,dc=local
+
+dn: cn=LANDLORD,ou=groups,dc=roomiesmart,dc=local
+objectClass: groupOfNames
+cn: LANDLORD
+description: RoomieSmart Property Landlords
+member: uid=landlord.roomie,ou=users,dc=roomiesmart,dc=local
+
+dn: cn=TENANT,ou=groups,dc=roomiesmart,dc=local
+objectClass: groupOfNames
+cn: TENANT
+description: RoomieSmart Tenants
+member: uid=tenant.roomie,ou=users,dc=roomiesmart,dc=local

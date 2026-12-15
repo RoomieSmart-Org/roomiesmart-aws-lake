@@ -136,6 +136,17 @@ jobs:
             -backend-config="key=roomiesmart/${TF_ENV}/terraform.tfstate" \
             -backend-config="region=${AWS_REGION}"
 
+      - name: Detach S3 Data Lake bucket from QA state (AWS Academy SCP workaround)
+        if: steps.aws-check.outputs.active == 'true' && steps.ctx.outputs.tf_env == 'qa'
+        run: |
+          for addr in \
+            aws_s3_bucket_public_access_block.datalake \
+            aws_s3_bucket_server_side_encryption_configuration.datalake \
+            aws_s3_bucket_versioning.datalake \
+            aws_s3_bucket.datalake; do
+            terraform state rm "$addr" || true
+          done
+
       - name: Terraform Plan
         if: steps.aws-check.outputs.active == 'true'
         env:

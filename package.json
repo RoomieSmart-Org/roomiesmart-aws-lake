@@ -1,0 +1,28 @@
+{
+  "name": "roomiesmart-aws-lake",
+  "private": true,
+  "version": "1.0.0",
+  "description": "RoomieSmart AWS Lake Monorepo orchestrated with Turborepo",
+  "packageManager": "npm@10.9.2",
+  "workspaces": [
+    "frontend",
+    "clients/desktop",
+    "clients/mobile",
+    "tests/functional",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "build:web": "turbo run build --filter=roomiesmart-frontend",
+    "build:desktop": "turbo run build --filter=roomiesmart-desktop",
+    "dev:web": "turbo run dev --filter=roomiesmart-frontend",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test:functional": "turbo run test --filter=roomiesmart-functional-tests",
+    "test:e2e": "turbo run test --filter=roomiesmart-e2e-tests",
+    "sync:mobile": "turbo run sync --filter=roomiesmart-mobile"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3"
+  }
+}
