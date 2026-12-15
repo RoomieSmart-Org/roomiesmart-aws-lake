@@ -167,6 +167,10 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          if ! node -e "require.resolve('@rollup/rollup-linux-x64-gnu')" 2>/dev/null; then
+            ROLLUP_VER=$(node -p "require('./node_modules/rollup/package.json').version")
+            npm install --no-save --no-package-lock "@rollup/rollup-linux-x64-gnu@${ROLLUP_VER}"
+          fi
           npm run build
 
       # --- Target: desktop-client ---
@@ -322,8 +326,10 @@ jobs:
           N8N_LOGIN_WEBHOOK_URL=
           EOF
 
-          docker compose -f docker-compose.prod.yml --env-file .env.ci up -d --build \
-            redis postgres ms-03-identity-auth ms-04-property-catalog nginx-gateway
+          docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-03-identity-auth
+          docker compose -f docker-compose.prod.yml --env-file .env.ci build ms-04-property-catalog
+          docker compose -f docker-compose.prod.yml --env-file .env.ci build nginx-gateway
+          docker compose -f docker-compose.prod.yml --env-file .env.ci up -d
 
           for i in $(seq 1 60); do
             if curl -fsS http://localhost/ >/dev/null 2>&1 \
