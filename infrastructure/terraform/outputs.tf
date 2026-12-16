@@ -54,8 +54,3 @@ output "ecr_repository_urls" {
     for key, repo in aws_ecr_repository.services : key => repo.repository_url
   }
 }
-
-output "datalake_bucket_name" {
-  description = "Name of the environment-specific Amazon S3 Data Lake bucket"
-  value       = aws_s3_bucket.datalake.bucket
-}
