@@ -26,6 +26,7 @@ jobs:
   deploy-ecr-ssm:
     name: CD - Build ECR & Deploy EC2 (QA / Prod)
     runs-on: ubuntu-latest
+    environment: ${{ (github.ref_name == 'prod' || github.base_ref == 'prod') && 'prod' || 'qa' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -163,16 +164,16 @@ jobs:
           AWS_REGION="${AWS_REGION:-us-east-1}"
 
           if [ "$DEPLOY_ENV" = "qa" ]; then
-            if [ -z "$EC2_INSTANCE_ID_QA" ]; then
-              echo "::error::El secret EC2_INSTANCE_ID_QA no esta configurado. QA despliega exclusivamente a su propia instancia y nunca hace fallback a Prod."
+            TARGET_INSTANCE_ID="${EC2_INSTANCE_ID_QA:-$EC2_INSTANCE_ID}"
+            if [ -z "$TARGET_INSTANCE_ID" ]; then
+              echo "::error::El secret EC2_INSTANCE_ID_QA (o EC2_INSTANCE_ID dentro del GitHub Environment qa) no esta configurado."
               exit 1
             fi
-            TARGET_INSTANCE_ID="$EC2_INSTANCE_ID_QA"
             DEPLOY_BRANCH="qa"
           else
             TARGET_INSTANCE_ID="${EC2_INSTANCE_ID_PROD:-$EC2_INSTANCE_ID}"
             if [ -z "$TARGET_INSTANCE_ID" ]; then
-              echo "::error::El secret EC2_INSTANCE_ID_PROD (o EC2_INSTANCE_ID) no esta configurado para desplegar en Prod."
+              echo "::error::El secret EC2_INSTANCE_ID_PROD (o EC2_INSTANCE_ID dentro del GitHub Environment prod) no esta configurado para desplegar en Prod."
               exit 1
             fi
             DEPLOY_BRANCH="prod"

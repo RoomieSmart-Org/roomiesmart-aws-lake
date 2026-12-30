@@ -32,6 +32,7 @@ jobs:
   terraform-gitops:
     name: Terraform GitOps (Validate / Plan / Apply)
     runs-on: ubuntu-latest
+    environment: ${{ (github.ref_name == 'prod' || github.base_ref == 'prod') && 'prod' || 'qa' }}
     defaults:
       run:
         working-directory: infrastructure/terraform
@@ -156,9 +157,10 @@ jobs:
           terraform apply -no-color -auto-approve tfplan
 
           API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "N/A")
-          EC2_IP=$(terraform output -raw ec2_public_ip 2>/dev/null || echo "N/A")
+          ALB_URL=$(terraform output -raw alb_url 2>/dev/null || echo "N/A")
+          BASTION_IP=$(terraform output -raw bastion_public_ip 2>/dev/null || echo "N/A")
+          EC2_PRIVATE_IP=$(terraform output -raw ec2_private_ip 2>/dev/null || echo "N/A")
           INSTANCE_ID=$(terraform output -raw instance_id 2>/dev/null || echo "N/A")
-          DATALAKE=$(terraform output -raw datalake_bucket_name 2>/dev/null || echo "N/A")
 
           {
             echo "## GitOps Terraform Apply — \`${TF_ENV}\`"
@@ -166,8 +168,9 @@ jobs:
             echo "| Output | Valor |"
             echo "|---|---|"
             echo "| **Environment** | \`${TF_ENV}\` |"
+            echo "| **Hub ALB URL** | ${ALB_URL} |"
             echo "| **API Gateway URL** | ${API_URL} |"
-            echo "| **EC2 Public IP** | \`${EC2_IP}\` |"
-            echo "| **EC2 Instance ID** | \`${INSTANCE_ID}\` |"
-            echo "| **S3 Data Lake Bucket** | \`${DATALAKE}\` |"
+            echo "| **Bastion Public IP (Hub)** | \`${BASTION_IP}\` |"
+            echo "| **App EC2 Private IP (Spoke)** | \`${EC2_PRIVATE_IP}\` |"
+            echo "| **App EC2 Instance ID** | \`${INSTANCE_ID}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
