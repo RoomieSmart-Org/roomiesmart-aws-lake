@@ -21,16 +21,28 @@ variable "environment" {
   }
 }
 
-variable "instance_type" {
-  description = "EC2 instance type for running the 4 RoomieSmart microservices + RabbitMQ/Keycloak/Jaeger (minimum t3.medium / 4 GB RAM)"
+variable "hub_vpc_cidr" {
+  description = "CIDR block for the Hub VPC (10.10.0.0/16 in QA, 10.20.0.0/16 in Prod)"
   type        = string
-  default     = "t3.medium"
+  default     = "10.10.0.0/16"
+}
+
+variable "spoke_vpc_cidr" {
+  description = "CIDR block for the Spoke VPC (10.11.0.0/16 in QA, 10.21.0.0/16 in Prod)"
+  type        = string
+  default     = "10.11.0.0/16"
 }
 
 variable "bastion_instance_type" {
-  description = "EC2 instance type for the public SSH Bastion Host"
+  description = "EC2 instance type for the public SSH Bastion Host in Hub VPC"
   type        = string
   default     = "t3.micro"
+}
+
+variable "instance_type" {
+  description = "EC2 instance type for running the 4 RoomieSmart microservices + RabbitMQ/Keycloak/Jaeger in Spoke VPC (t3.medium in QA, t3.large in Prod)"
+  type        = string
+  default     = "t3.medium"
 }
 
 variable "key_name" {
@@ -81,10 +93,4 @@ variable "api_throttling_rate_limit" {
     condition     = var.api_throttling_rate_limit >= 1
     error_message = "api_throttling_rate_limit debe ser mayor o igual a 1."
   }
-}
-
-variable "manage_datalake_bucket" {
-  description = "Whether Terraform manages the S3 Data Lake bucket (disable in AWS Academy QA if SCP denies GetBucketObjectLockConfiguration)"
-  type        = bool
-  default     = true
 }
