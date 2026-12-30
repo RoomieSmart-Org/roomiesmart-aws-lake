@@ -14,6 +14,18 @@ export default defineConfig({
         target: 'http://localhost:8084',
         changeOrigin: true,
       },
+      '/api/v1/billing': {
+        target: 'http://localhost:8085',
+        changeOrigin: true,
+      },
+      '/graphql': {
+        target: 'http://localhost:8085',
+        changeOrigin: true,
+      },
+      '/api/v1/iot': {
+        target: 'http://localhost:8081',
+        changeOrigin: true,
+      },
     },
   },
 });

@@ -3,10 +3,20 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
   body {
-    background-image:
-      radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.14), transparent 35%),
-      radial-gradient(circle at 85% 0%, rgba(16, 185, 129, 0.1), transparent 30%);
-    background-attachment: fixed;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   }
 }

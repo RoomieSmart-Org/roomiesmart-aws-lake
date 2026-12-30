@@ -1,7 +1,11 @@
 import type {
   AuthTokens,
   BackendErrorResponse,
+  CreateInvoiceInput,
+  IngestReadingPayload,
+  Invoice,
   LoginRequest,
+  MeterReading,
   Property,
   PropertyPayload,
   RegisterRequest,
@@ -107,6 +111,37 @@ function authHeader(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}` };
 }
 
+interface GraphQlResponse<T> {
+  data?: T;
+  errors?: Array<{ message?: string }>;
+}
+
+async function graphqlRequest<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  token: string
+): Promise<T> {
+  const payload = await request<GraphQlResponse<T>>('/graphql', {
+    method: 'POST',
+    headers: authHeader(token),
+    body: JSON.stringify({ query, variables }),
+  });
+
+  if (payload?.errors && payload.errors.length > 0) {
+    const message = payload.errors
+      .map((err) => err.message)
+      .filter(Boolean)
+      .join(' • ');
+    throw new ApiError(400, message || 'Error al ejecutar operación GraphQL.');
+  }
+
+  if (!payload?.data) {
+    throw new ApiError(500, 'Respuesta vacía del servidor GraphQL.');
+  }
+
+  return payload.data;
+}
+
 export async function registerUser(payload: RegisterRequest): Promise<AuthTokens> {
   return request<AuthTokens>('/api/v1/auth/register', {
     method: 'POST',
@@ -178,6 +213,113 @@ export async function updateProperty(
 export async function deleteProperty(id: string, token: string): Promise<void> {
   return request<void>(`/api/v1/properties/${id}`, {
     method: 'DELETE',
+    headers: authHeader(token),
+  });
+}
+
+// MS-05 Billing (GraphQL + Saga)
+export async function fetchInvoicesGraphQL(token: string): Promise<Invoice[]> {
+  const query = `
+    query ListInvoices {
+      invoices {
+        id
+        propertyId
+        userId
+        amount
+        description
+        meterReadingId
+        status
+        compensationReason
+        createdAt
+        updatedAt
+      }
+    }
+  `;
+  const data = await graphqlRequest<{ invoices: Invoice[] }>(query, {}, token);
+  return data.invoices ?? [];
+}
+
+export async function createInvoiceGraphQL(
+  input: CreateInvoiceInput,
+  token: string
+): Promise<Invoice> {
+  const mutation = `
+    mutation CreateInvoice($input: CreateInvoiceInput!) {
+      createInvoice(input: $input) {
+        id
+        propertyId
+        userId
+        amount
+        description
+        meterReadingId
+        status
+        compensationReason
+        createdAt
+        updatedAt
+      }
+    }
+  `;
+  const data = await graphqlRequest<{ createInvoice: Invoice }>(
+    mutation,
+    { input },
+    token
+  );
+  return data.createInvoice;
+}
+
+export async function markInvoicePaidGraphQL(
+  id: string,
+  token: string
+): Promise<Invoice> {
+  const mutation = `
+    mutation MarkInvoicePaid($id: ID!) {
+      markInvoicePaid(id: $id) {
+        id
+        propertyId
+        userId
+        amount
+        description
+        meterReadingId
+        status
+        compensationReason
+        createdAt
+        updatedAt
+      }
+    }
+  `;
+  const data = await graphqlRequest<{ markInvoicePaid: Invoice }>(
+    mutation,
+    { id },
+    token
+  );
+  return data.markInvoicePaid;
+}
+
+// MS-01 IoT Smart Meter Ingestion
+export async function ingestMeterReading(
+  payload: IngestReadingPayload,
+  token: string
+): Promise<MeterReading> {
+  return request<MeterReading>('/api/v1/iot/readings', {
+    method: 'POST',
+    headers: authHeader(token),
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchMeterReadingsByProperty(
+  propertyId: string,
+  token: string
+): Promise<MeterReading[]> {
+  return request<MeterReading[]>(`/api/v1/iot/readings/property/${propertyId}`, {
+    method: 'GET',
+    headers: authHeader(token),
+  });
+}
+
+export async function fetchIotAlerts(token: string): Promise<MeterReading[]> {
+  return request<MeterReading[]>('/api/v1/iot/alerts', {
+    method: 'GET',
     headers: authHeader(token),
   });
 }

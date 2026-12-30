@@ -1,4 +1,5 @@
 # Variables de entorno para el ambiente PROD (sin credenciales)
+# Backend remoto S3: key="roomiesmart/prod/terraform.tfstate"
 aws_region                 = "us-east-1"
 project_name               = "roomiesmart"
 environment                = "prod"

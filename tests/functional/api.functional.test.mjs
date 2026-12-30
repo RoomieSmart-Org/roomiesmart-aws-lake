@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const BASE_URL = (process.env.BASE_URL || 'http://localhost').replace(/\/+$/, '');
+const JAEGER_URL = (process.env.JAEGER_URL || 'http://localhost:16686').replace(/\/+$/, '');
 const RUN_ID = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 const VALID_PASSWORD = 'Roomie@2026!';
 
@@ -12,6 +13,7 @@ let landlordToken = '';
 let landlordUserId = '';
 let tenantToken = '';
 let createdPropertyId = '';
+let sagaPropertyId = '';
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${BASE_URL}${path}`, {
@@ -34,7 +36,43 @@ async function apiRequest(path, options = {}) {
   return { status: response.status, body };
 }
 
-test('1. Health & disponibilidad del Nginx Gateway y microservicios', async () => {
+async function graphqlRequest(query, variables, token) {
+  return apiRequest('/graphql', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query, variables }),
+  });
+}
+
+async function waitForInvoiceStatus(invoiceId, expectedStatus, token, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  const query = `
+    query InvoiceById($id: ID!) {
+      invoiceById(id: $id) {
+        id
+        propertyId
+        userId
+        amount
+        status
+        compensationReason
+      }
+    }
+  `;
+  let lastInvoice = null;
+  while (Date.now() < deadline) {
+    const res = await graphqlRequest(query, { id: invoiceId }, token);
+    assert.equal(res.status, 200);
+    assert.ok(!res.body.errors, `GraphQL errors: ${JSON.stringify(res.body.errors)}`);
+    lastInvoice = res.body.data?.invoiceById;
+    if (lastInvoice && lastInvoice.status === expectedStatus) {
+      return lastInvoice;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return lastInvoice;
+}
+
+test('1. Health & disponibilidad del Nginx Gateway y los 4 microservicios', async () => {
   const frontendRes = await fetch(`${BASE_URL}/`);
   assert.equal(frontendRes.status, 200, 'El gateway Nginx debe servir el frontend en /');
   const html = await frontendRes.text();
@@ -49,6 +87,16 @@ test('1. Health & disponibilidad del Nginx Gateway y microservicios', async () =
   assert.equal(propPing.status, 200);
   assert.equal(propPing.body.service, 'ms-04-property-catalog');
   assert.equal(propPing.body.status, 'UP');
+
+  const billingPing = await apiRequest('/api/v1/billing/ping');
+  assert.equal(billingPing.status, 200);
+  assert.equal(billingPing.body.service, 'ms-05-billing');
+  assert.equal(billingPing.body.status, 'UP');
+
+  const iotPing = await apiRequest('/api/v1/iot/ping');
+  assert.equal(iotPing.status, 200);
+  assert.equal(iotPing.body.service, 'ms-01-iot-ingestion');
+  assert.equal(iotPing.body.status, 'UP');
 });
 
 test('2. Registro, login y validacion JWT de PROPIETARIO (LANDLORD)', async () => {
@@ -152,13 +200,11 @@ test('4. Registro/login de INQUILINO (TENANT) y verificacion RBAC (403 Forbidden
   tenantToken = loginRes.body.accessToken;
   assert.ok(tenantToken);
 
-  // TENANT si puede consultar el catalogo
   const listAsTenant = await apiRequest('/api/v1/properties', {
     headers: { Authorization: `Bearer ${tenantToken}` },
   });
   assert.equal(listAsTenant.status, 200);
 
-  // TENANT NO puede crear propiedades (403 Forbidden)
   const forbiddenCreate = await apiRequest('/api/v1/properties', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tenantToken}` },
@@ -177,7 +223,6 @@ test('4. Registro/login de INQUILINO (TENANT) y verificacion RBAC (403 Forbidden
   assert.equal(forbiddenCreate.body.error, 'FORBIDDEN_OPERATION');
   assert.match(forbiddenCreate.body.message, /Solo los propietarios/i);
 
-  // TENANT tampoco puede eliminar propiedades (403 Forbidden)
   if (createdPropertyId) {
     const forbiddenDelete = await apiRequest(`/api/v1/properties/${createdPropertyId}`, {
       method: 'DELETE',
@@ -185,7 +230,6 @@ test('4. Registro/login de INQUILINO (TENANT) y verificacion RBAC (403 Forbidden
     });
     assert.equal(forbiddenDelete.status, 403);
 
-    // Limpieza: el propietario si puede eliminar su propiedad
     const ownerDelete = await apiRequest(`/api/v1/properties/${createdPropertyId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${landlordToken}` },
@@ -216,4 +260,183 @@ test('5. Login con credenciales invalidas debe retornar 401 Unauthorized', async
 
   assert.equal(unknownUserRes.status, 401);
   assert.equal(unknownUserRes.body.error, 'INVALID_CREDENTIALS');
+});
+
+test('6. MS-01 Ingesta IoT REST (/api/v1/iot/readings) y consulta por propiedad', async () => {
+  assert.ok(landlordToken, 'Se requiere token de propietario');
+
+  const propRes = await apiRequest('/api/v1/properties', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${landlordToken}` },
+    body: JSON.stringify({
+      title: `Suite Smart Meter ${RUN_ID}`,
+      description: 'Propiedad para validacion IoT + Billing GraphQL + Saga',
+      price: 850.0,
+      city: 'Quito',
+      address: 'Av. Shyris N40-100',
+      rooms: 1,
+      available: true,
+    }),
+  });
+  assert.equal(propRes.status, 201);
+  sagaPropertyId = propRes.body.id;
+
+  const readingRes = await apiRequest('/api/v1/iot/readings', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${landlordToken}` },
+    body: JSON.stringify({
+      propertyId: sagaPropertyId,
+      deviceId: `meter-elec-${RUN_ID}`,
+      meterType: 'ELECTRICITY',
+      value: 145.25,
+      unit: 'kWh',
+    }),
+  });
+
+  assert.equal(readingRes.status, 201);
+  assert.equal(readingRes.body.propertyId, sagaPropertyId);
+  assert.equal(readingRes.body.alertLevel, 'NORMAL');
+
+  const byPropRes = await apiRequest(`/api/v1/iot/readings/property/${sagaPropertyId}`, {
+    headers: { Authorization: `Bearer ${landlordToken}` },
+  });
+  assert.equal(byPropRes.status, 200);
+  assert.ok(Array.isArray(byPropRes.body));
+  assert.ok(byPropRes.body.some((r) => r.id === readingRes.body.id));
+});
+
+test('7. MS-05 GraphQL (/graphql) + Saga camino feliz (PENDING -> CONFIRMED)', async () => {
+  assert.ok(sagaPropertyId, 'Se requiere propiedad creada para Saga');
+
+  const mutation = `
+    mutation CreateInvoice($input: CreateInvoiceInput!) {
+      createInvoice(input: $input) {
+        id
+        propertyId
+        userId
+        amount
+        status
+      }
+    }
+  `;
+
+  const createRes = await graphqlRequest(
+    mutation,
+    {
+      input: {
+        propertyId: sagaPropertyId,
+        amount: 450.0,
+        description: `Renta mensual ${RUN_ID}`,
+        meterReadingId: `reading-ok-${RUN_ID}`,
+      },
+    },
+    landlordToken
+  );
+
+  assert.equal(createRes.status, 200);
+  assert.ok(!createRes.body.errors, `GraphQL errors: ${JSON.stringify(createRes.body.errors)}`);
+  const created = createRes.body.data.createInvoice;
+  assert.ok(created.id);
+  assert.ok(['PENDING', 'CONFIRMED'].includes(created.status));
+
+  const confirmed = await waitForInvoiceStatus(created.id, 'CONFIRMED', landlordToken);
+  assert.equal(confirmed?.status, 'CONFIRMED', 'La Saga debe transicionar la factura a CONFIRMED');
+});
+
+test('8. MS-05 + MS-01 Saga camino de compensacion (PENDING -> COMPENSATED) y alerta CRITICAL IoT', async () => {
+  assert.ok(sagaPropertyId, 'Se requiere propiedad creada para Saga');
+
+  const mutation = `
+    mutation CreateInvoice($input: CreateInvoiceInput!) {
+      createInvoice(input: $input) {
+        id
+        status
+      }
+    }
+  `;
+
+  // Monto > 10000 dispara rechazo iot.meter.rejected desde ms-01 y compensacion en ms-05
+  const createOverLimit = await graphqlRequest(
+    mutation,
+    {
+      input: {
+        propertyId: sagaPropertyId,
+        amount: 15000.0,
+        description: `Factura anomala ${RUN_ID}`,
+        meterReadingId: `reading-high-${RUN_ID}`,
+      },
+    },
+    landlordToken
+  );
+
+  assert.equal(createOverLimit.status, 200);
+  assert.ok(!createOverLimit.body.errors, `GraphQL errors: ${JSON.stringify(createOverLimit.body.errors)}`);
+  const invoiceId = createOverLimit.body.data.createInvoice.id;
+
+  const compensated = await waitForInvoiceStatus(invoiceId, 'COMPENSATED', landlordToken);
+  assert.equal(compensated?.status, 'COMPENSATED', 'La Saga debe compensar la factura a COMPENSATED');
+  assert.ok(
+    compensated?.compensationReason && compensated.compensationReason.length > 0,
+    'La compensacion debe registrar compensationReason'
+  );
+
+  // Ingesta de lectura CRITICAL en MS-01 y verificacion en /api/v1/iot/alerts
+  const criticalRes = await apiRequest('/api/v1/iot/readings', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${landlordToken}` },
+    body: JSON.stringify({
+      propertyId: sagaPropertyId,
+      deviceId: `meter-crit-${RUN_ID}`,
+      meterType: 'ELECTRICITY',
+      value: 680.0,
+      unit: 'kWh',
+    }),
+  });
+  assert.equal(criticalRes.status, 201);
+  assert.equal(criticalRes.body.alertLevel, 'CRITICAL');
+
+  const alertsRes = await apiRequest('/api/v1/iot/alerts', {
+    headers: { Authorization: `Bearer ${landlordToken}` },
+  });
+  assert.equal(alertsRes.status, 200);
+  assert.ok(alertsRes.body.some((a) => a.id === criticalRes.body.id && a.alertLevel === 'CRITICAL'));
+
+  // Limpieza de propiedad de prueba
+  await apiRequest(`/api/v1/properties/${sagaPropertyId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${landlordToken}` },
+  });
+});
+
+test('9. Actuator/CircuitBreakers (MS-05), Keycloak OpenID Realm y Jaeger /api/services', async () => {
+  const cbRes = await apiRequest('/api/v1/billing/actuator/circuitbreakers');
+  assert.equal(cbRes.status, 200);
+  assert.ok(cbRes.body && typeof cbRes.body.circuitBreakers === 'object', 'Debe exponer circuitBreakers');
+  assert.ok(
+    cbRes.body.circuitBreakers.propertyCatalog,
+    'El circuit breaker propertyCatalog debe estar registrado en Resilience4j'
+  );
+
+  const kcRes = await apiRequest('/auth/realms/roomiesmart/.well-known/openid-configuration');
+  assert.equal(kcRes.status, 200);
+  assert.match(kcRes.body.issuer, /\/realms\/roomiesmart/);
+  assert.ok(kcRes.body.token_endpoint, 'Keycloak debe exponer token_endpoint');
+  assert.ok(kcRes.body.jwks_uri, 'Keycloak debe exponer jwks_uri');
+
+  const jaegerRes = await fetch(`${JAEGER_URL}/api/services`, {
+    headers: { Accept: 'application/json' },
+  });
+  assert.equal(jaegerRes.status, 200);
+  const jaegerBody = await jaegerRes.json();
+  assert.ok(Array.isArray(jaegerBody.data), 'Jaeger debe responder listado de servicios en data[]');
+  const expectedServices = [
+    'ms-03-identity-auth',
+    'ms-04-property-catalog',
+    'ms-05-billing',
+    'ms-01-iot-ingestion',
+  ];
+  assert.ok(
+    jaegerBody.data.some((svc) => expectedServices.includes(svc)),
+    `Jaeger debe registrar al menos un microservicio OTel. Recibido: ${JSON.stringify(jaegerBody.data)}`
+  );
 });

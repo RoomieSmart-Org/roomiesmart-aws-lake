@@ -14,7 +14,9 @@ export function PropertyModal({
   onSave,
 }: PropertyModalProps) {
   const [title, setTitle] = useState(editingProperty?.title ?? '');
-  const [description, setDescription] = useState(editingProperty?.description ?? '');
+  const [description, setDescription] = useState(
+    editingProperty?.description ?? ''
+  );
   const [price, setPrice] = useState(
     editingProperty ? String(editingProperty.price) : ''
   );
@@ -23,7 +25,9 @@ export function PropertyModal({
   const [rooms, setRooms] = useState(
     editingProperty ? String(editingProperty.rooms) : '1'
   );
-  const [available, setAvailable] = useState(editingProperty?.available ?? true);
+  const [available, setAvailable] = useState(
+    editingProperty?.available ?? true
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -72,39 +76,39 @@ export function PropertyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl shadow-black/60">
+      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <h2 className="text-xl font-bold text-white">
+        <h2 className="font-display text-xl font-semibold text-slate-900">
           {editingProperty ? 'Editar propiedad' : 'Publicar nueva propiedad'}
         </h2>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-slate-500">
           {editingProperty
             ? 'Actualiza la información de tu anuncio en el catálogo.'
             : 'Completa los datos para listar tu propiedad en RoomieSmart.'}
         </p>
 
         {error && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
               Título
             </label>
             <input
@@ -114,12 +118,12 @@ export function PropertyModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Apartaestudio moderno en Chapinero"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
               Descripción
             </label>
             <textarea
@@ -128,13 +132,13 @@ export function PropertyModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Amoblado, buena iluminación natural, servicios incluidos..."
-              className="w-full resize-none rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 Precio mensual (USD)
               </label>
               <input
@@ -145,12 +149,12 @@ export function PropertyModal({
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="1200"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 Habitaciones
               </label>
               <input
@@ -160,14 +164,14 @@ export function PropertyModal({
                 step={1}
                 value={rooms}
                 onChange={(e) => setRooms(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 Ciudad
               </label>
               <input
@@ -177,12 +181,12 @@ export function PropertyModal({
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Bogotá"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
                 Dirección
               </label>
               <input
@@ -192,23 +196,23 @@ export function PropertyModal({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Calle 53 #7-20"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
               />
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
             <input
               type="checkbox"
               checked={available}
               onChange={(e) => setAvailable(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-indigo-500 focus:ring-indigo-500"
+              className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
             />
             <div>
-              <div className="text-sm font-medium text-slate-200">
+              <div className="text-sm font-medium text-slate-800">
                 Disponible para arriendo
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-slate-500">
                 Desmárcalo si la propiedad ya fue ocupada temporalmente.
               </div>
             </div>
@@ -218,14 +222,14 @@ export function PropertyModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {editingProperty ? 'Guardar cambios' : 'Publicar propiedad'}

@@ -34,13 +34,13 @@ variable "spoke_vpc_cidr" {
 }
 
 variable "bastion_instance_type" {
-  description = "EC2 instance type for the Bastion Host in Hub VPC"
+  description = "EC2 instance type for the public SSH Bastion Host in Hub VPC"
   type        = string
   default     = "t3.micro"
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for running RoomieSmart containers in Spoke VPC (t3.medium in QA, t3.large in Prod)"
+  description = "EC2 instance type for running the 4 RoomieSmart microservices + RabbitMQ/Keycloak/Jaeger in Spoke VPC (t3.medium in QA, t3.large in Prod)"
   type        = string
   default     = "t3.medium"
 }

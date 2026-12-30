@@ -8,16 +8,18 @@
 
 | Documento | Alcance | Enlace |
 |---|---|---|
-| **System Design Document (SDD)** | Arquitectura global del sistema, descomposición en subsistemas, Monorepo con Turborepo, AWS (EC2, ECR, SSM, S3), Quality Gates y ADRs | [docs/SDD.md](../SDD.md) |
-| **Object Design Document (ODD)** | Principios SOLID/KISS en código real, catálogo de dominio/puertos/adaptadores, contratos REST, RBAC, esquema PostgreSQL y excepciones | [docs/ODD.md](../ODD.md) |
-| **Arquitectura MS-03 (`ms-03-identity-auth`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), Redis, PostgreSQL, n8n y mapa de trazabilidad SOLID | [docs/architecture/ms-03-identity-auth.md](./ms-03-identity-auth.md) |
-| **Arquitectura MS-04 (`ms-04-property-catalog`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), JWT stateless, RBAC, PostgreSQL y mapa de trazabilidad SOLID | [docs/architecture/ms-04-property-catalog.md](./ms-04-property-catalog.md) |
+| **System Design Document (SDD)** | Arquitectura global, 4 microservicios operativos, Keycloak/OpenLDAP, OpenTelemetry/Jaeger, RabbitMQ (AMQP+MQTT), Terraform (ALB, Bastion, ECR, S3), Cloudflare 443, Turborepo y ADRs | [docs/SDD.md](../SDD.md) |
+| **Object Design Document (ODD)** | Principios SOLID/KISS con rutas reales en los 4 MS, catálogo de dominio/puertos/adaptadores, contratos REST/GraphQL/MQTT/Saga, RBAC y esquema PostgreSQL | [docs/ODD.md](../ODD.md) |
+| **Arquitectura MS-03 (`ms-03-identity-auth`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), JWT, Redis, PostgreSQL, n8n, OTel/Jaeger y trazabilidad SOLID | [docs/architecture/ms-03-identity-auth.md](./ms-03-identity-auth.md) |
+| **Arquitectura MS-04 (`ms-04-property-catalog`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), JWT stateless, RBAC, PostgreSQL, OTel/Jaeger y trazabilidad SOLID | [docs/architecture/ms-04-property-catalog.md](./ms-04-property-catalog.md) |
+| **Arquitectura MS-05 (`ms-05-billing`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), GraphQL + REST, Resilience4j (Retry/CB/TimeLimiter), Saga Coreografiada y trazabilidad SOLID | [docs/architecture/ms-05-billing.md](./ms-05-billing.md) |
+| **Arquitectura MS-01 (`ms-01-iot-ingestion`)** | Diagramas C4 de Alto Nivel y Bajo Nivel (Hexagonal), Eclipse Paho MQTT + REST, umbrales CRITICAL, Participante Saga y trazabilidad SOLID | [docs/architecture/ms-01-iot-ingestion.md](./ms-01-iot-ingestion.md) |
 
 ---
 
-## Vista Global del Monorepo (Turborepo + Microservicios Java)
+## Vista Global del Monorepo (Turborepo + 4 Microservicios Java)
 
-El monorepo combina una capa de workspaces JavaScript/TypeScript orquestada con **Turborepo** (`package.json` raíz + `turbo.json`) y microservicios Java 21 / Maven independientes dentro de `services/`:
+El monorepo combina workspaces JavaScript/TypeScript orquestados con **Turborepo** (`package.json` raíz + `turbo.json`) y 4 microservicios operativos en Java 21 / Spring Boot 3 dentro de `services/`:
 
 ```mermaid
 flowchart TB
@@ -31,31 +33,30 @@ flowchart TB
         TE["tests/e2e<br/>(roomiesmart-e2e-tests)"]
     end
 
-    subgraph JAVA["Microservicios Backend (Java 21 / Maven)"]
-        MS03["services/ms-03-identity-auth (:8083)<br/>COMPLETADO"]
-        MS04["services/ms-04-property-catalog (:8084)<br/>COMPLETADO"]
-        ROAD["Roadmap: ms-01-iot-ingestion,<br/>ms-08-datalake-etl, ms-06-ai-orchestrator..."]
+    subgraph JAVA["Microservicios Operativos (Java 21 / Hexagonal / OTel)"]
+        MS03["services/ms-03-identity-auth (:8083)<br/>JWT + Redis + Postgres + n8n"]
+        MS04["services/ms-04-property-catalog (:8084)<br/>Catalogo + RBAC + Postgres"]
+        MS05["services/ms-05-billing (:8085)<br/>GraphQL + Resilience4j + Saga"]
+        MS01["services/ms-01-iot-ingestion (:8081)<br/>MQTT + REST + Saga Participant"]
     end
 
-    subgraph INFRA["Infraestructura, QA y CI/CD"]
-        TFM["infrastructure/terraform<br/>(EC2, SG, ECR, LabInstanceProfile)"]
-        N8N["infrastructure/n8n<br/>(login-alert-workflow.json)"]
-        K6["tests/load/load-test.js (k6)"]
-        GHA[".github/workflows/ci-cd-prod.yml"]
+    subgraph PLATFORM["Seguridad, Observabilidad, Infraestructura & CI/CD"]
+        SEC["Keycloak 25 + OpenLDAP 1.5<br/>(infrastructure/identity/)"]
+        OBS["OpenTelemetry v2.10.0 + Jaeger 1.60<br/>RabbitMQ 3.13 (AMQP + MQTT)"]
+        TFM["infrastructure/terraform<br/>(ALB, Bastion, EC2 t3.medium, 5 ECR, S3, API GW)"]
+        GHA[".github/workflows<br/>(ci-pr-quality-gates, cd-deploy, gitops-terraform, release-semver)"]
     end
 
     ROOT --> JS
     ROOT -.->|"coexiste en monorepo"| JAVA
-    ROOT -.->|"coexiste en monorepo"| INFRA
+    ROOT -.->|"coexiste en monorepo"| PLATFORM
 ```
 
 ---
 
-## Roadmap hacia los Siguientes Microservicios
+## Roadmap hacia Microservicios Analíticos y de IA
 
-Las carpetas `services/ms-01-iot-ingestion` a `services/ms-10-reporting-n8n` reservan la estructura del ecosistema completo siguiendo exactamente la misma Arquitectura Hexagonal estricta establecida por `ms-03` y `ms-04`:
-
-1. **`ms-01-iot-ingestion`:** ingesta de telemetría IoT (sensores de consumo eléctrico/agua y accesos inteligentes) hacia zona *Raw/Bronze* del Data Lake en Amazon S3.
-2. **`ms-08-datalake-etl`:** transformación y particionado hacia formato columnar **Parquet** (*Silver/Gold*) en Amazon S3 para analítica histórica (`ms-02-analytics`) y facturación (`ms-05-billing`).
-3. **`ms-06-ai-orchestrator`:** integración con **Amazon Bedrock** para recomendaciones inteligentes de roommate matching y resúmenes operativos apoyados en datos del lago.
+1. **`ms-08-datalake-etl`:** transformación y particionado de telemetría de `ms-01` hacia formato columnar **Parquet** (*Silver/Gold*) en el bucket S3 `roomiesmart-datalake-<env>-<account_id>`.
+2. **`ms-02-analytics`:** analítica histórica de consumo y ocupación sobre Amazon Athena / Glue.
+3. **`ms-06-ai-orchestrator`:** integración serverless con **Amazon Bedrock** para recomendaciones inteligentes de roommate matching y resúmenes operativos.
 4. **`ms-07-notifications` / `ms-09-audit-ledger` / `ms-10-reporting-n8n`:** desacoplamiento de notificaciones multicanal, auditoría inmutable y automatizaciones extendidas sobre n8n.

@@ -19,7 +19,7 @@ output "vpc_peering_connection_id" {
 }
 
 output "alb_dns_name" {
-  description = "Public DNS name of the RoomieSmart Application Load Balancer in Hub VPC"
+  description = "Public DNS name of the RoomieSmart Application Load Balancer in Hub VPC (CNAME target for Cloudflare 443)"
   value       = aws_lb.roomiesmart_alb.dns_name
 }
 
@@ -54,13 +54,23 @@ output "instance_id" {
 }
 
 output "ec2_private_ip" {
-  description = "Private IPv4 address of the RoomieSmart application EC2 instance in Spoke VPC"
+  description = "Private IPv4 address of the RoomieSmart application EC2 instance in Spoke VPC (target for Bastion SSH jump)"
   value       = aws_instance.roomiesmart_server.private_ip
 }
 
 output "ssh_command" {
   description = "SSH ProxyJump command to connect to the private application server through the Bastion Host"
   value       = "ssh -i ${var.key_name}.pem -J ubuntu@${aws_instance.bastion.public_ip} ubuntu@${aws_instance.roomiesmart_server.private_ip}"
+}
+
+output "bastion_ssh_jump_command" {
+  description = "SSH jump command through the Bastion Host to reach the private application EC2 (alias)"
+  value       = "ssh -i ${var.key_name}.pem -J ubuntu@${aws_instance.bastion.public_ip} ubuntu@${aws_instance.roomiesmart_server.private_ip}"
+}
+
+output "ecr_ms_01_repository_url" {
+  description = "Amazon ECR repository URL for ms-01-iot-ingestion"
+  value       = aws_ecr_repository.services["ms_01"].repository_url
 }
 
 output "ecr_ms_03_repository_url" {
@@ -71,6 +81,11 @@ output "ecr_ms_03_repository_url" {
 output "ecr_ms_04_repository_url" {
   description = "Amazon ECR repository URL for ms-04-property-catalog"
   value       = aws_ecr_repository.services["ms_04"].repository_url
+}
+
+output "ecr_ms_05_repository_url" {
+  description = "Amazon ECR repository URL for ms-05-billing"
+  value       = aws_ecr_repository.services["ms_05"].repository_url
 }
 
 output "ecr_nginx_gateway_repository_url" {

@@ -1,4 +1,5 @@
 # Variables de entorno para el ambiente QA (sin credenciales)
+# Backend remoto S3: key="roomiesmart/qa/terraform.tfstate"
 aws_region                 = "us-east-1"
 project_name               = "roomiesmart"
 environment                = "qa"

@@ -21,30 +21,36 @@ flowchart TB
         MOB["Mobile App (Capacitor Android)<br/>clients/mobile/"]
     end
 
-    subgraph EC2["AWS EC2 (Ubuntu 24.04 — Red Docker: roomiesmart-net)"]
-        NGINX["nginx-gateway (:80)<br/>Reverse Proxy / API Gateway<br/>/api/v1/auth/ -> :8083"]
-        MS03["ms-03-identity-auth (:8083)<br/>Spring Boot 3 / Java 21"]
+    subgraph EC2["AWS EC2 t3.medium (Ubuntu 24.04 — Red Docker: roomiesmart-net)"]
+        NGINX["nginx-gateway (:80)<br/>Cloudflare 443 -> ALB -> Nginx<br/>/api/v1/auth/ -> :8083 | /auth/ -> Keycloak"]
+        MS03["ms-03-identity-auth (:8083)<br/>Spring Boot 3 / Java 21<br/>OTel Agent v2.10.0"]
+        KC["Keycloak 25 (:8080/auth)<br/>OIDC Realm roomiesmart"]
+        LDAP["OpenLDAP 1.5 (:389)<br/>dc=roomiesmart,dc=local"]
         PG[("postgres:16-alpine (:5432)<br/>Tabla: users<br/>Volumen: postgres_data")]
         REDIS[("redis:7-alpine (:6379)<br/>Sesiones y Blacklist JWT")]
         N8N["n8n (:5678)<br/>Webhook /webhook/login-alert<br/>Volumen: n8n_data"]
+        JAEGER["Jaeger 1.60 (:4318 / :16686)<br/>Trazas distribuidas OTLP"]
     end
 
     subgraph CICD["Pipeline CI/CD y Entrega sin SSH"]
-        GHA["GitHub Actions<br/>ci-cd-prod.yml (4 Quality Gates)"]
-        ECR["Amazon ECR<br/>roomiesmart/ms-03-identity-auth<br/>(:sha, :env, :latest)"]
+        GHA["GitHub Actions<br/>ci-pr-quality-gates.yml + cd-deploy.yml"]
+        ECR["Amazon ECR<br/>roomiesmart-qa|prod/ms-03-identity-auth<br/>(:env-sha, :env-latest, :vX.Y.Z)"]
         SSM["AWS Systems Manager (SSM)<br/>AWS-RunShellScript (Zero-SSH)"]
     end
 
     SMTP["Servidor SMTP Externo<br/>Alertas por Correo"]
 
-    WEB -->|"HTTP /api/v1/auth/*"| NGINX
-    DESK -->|"HTTP /api/v1/auth/*"| NGINX
-    MOB -->|"HTTP /api/v1/auth/*"| NGINX
+    WEB -->|"HTTPS 443 /api/v1/auth/*"| NGINX
+    DESK -->|"HTTP/HTTPS /api/v1/auth/*"| NGINX
+    MOB -->|"HTTP/HTTPS /api/v1/auth/*"| NGINX
 
     NGINX -->|"proxy_pass :8083"| MS03
+    NGINX -->|"proxy_pass /auth/"| KC
+    KC -->|"LDAP User Federation"| LDAP
     MS03 -->|"JPA / JDBC (Resilience4j)"| PG
     MS03 -->|"Sesiones + Blacklist (Resilience4j)"| REDIS
     MS03 -.->|"POST @Async (RestClient 3s)"| N8N
+    MS03 -.->|"OTLP HTTP :4318"| JAEGER
     N8N -->|"SMTP"| SMTP
 
     GHA -->|"docker push"| ECR

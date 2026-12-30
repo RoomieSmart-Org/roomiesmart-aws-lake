@@ -59,32 +59,32 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-500 shadow-lg shadow-indigo-500/25">
-            <Building2 className="h-7 w-7 text-white" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-700 shadow-sm">
+            <Building2 className="h-6 w-6 text-white" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-            Roomie<span className="text-indigo-400">Smart</span>
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-slate-900">
+            Roomie<span className="text-teal-700">Smart</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Inicia sesión para acceder al catálogo inteligente de propiedades
-          </p>
+          <p className="mt-1 text-sm text-slate-500">Bienvenido de nuevo</p>
         </div>
 
-        <div className="rounded-3xl border border-slate-800/90 bg-slate-900/90 p-6 shadow-2xl shadow-black/50 backdrop-blur-sm sm:p-8">
-          <h2 className="text-xl font-bold text-white">Iniciar sesión</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Ingresa tus credenciales registradas en RoomieSmart.
+        <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-slate-900">
+            Iniciar sesión
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Ingresa a tu cuenta de RoomieSmart.
           </p>
 
           {submitError && (
             <div
               role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm text-rose-200"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{submitError}</span>
             </div>
           )}
@@ -93,12 +93,12 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
             <div>
               <label
                 htmlFor="login-email"
-                className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
               >
                 Correo electrónico
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="login-email"
                   type="email"
@@ -109,27 +109,27 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
                     if (emailError) setEmailError(validateEmail(e.target.value));
                   }}
                   placeholder="usuario@roomiesmart.com"
-                  className={`w-full rounded-xl border bg-slate-950 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder-slate-500 outline-none transition focus:ring-2 ${
+                  className={`w-full rounded-xl border bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:ring-2 ${
                     emailError
-                      ? 'border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20'
-                      : 'border-slate-700 focus:border-indigo-500 focus:ring-indigo-500/20'
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                      : 'border-slate-300 focus:border-teal-600 focus:ring-teal-600/20'
                   }`}
                 />
               </div>
               {emailError && (
-                <p className="mt-1.5 text-xs text-rose-400">{emailError}</p>
+                <p className="mt-1.5 text-xs text-rose-600">{emailError}</p>
               )}
             </div>
 
             <div>
               <label
                 htmlFor="login-password"
-                className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
               >
                 Contraseña
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
@@ -142,10 +142,10 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
                     }
                   }}
                   placeholder="••••••••"
-                  className={`w-full rounded-xl border bg-slate-950 py-2.5 pl-10 pr-11 text-sm text-white placeholder-slate-500 outline-none transition focus:ring-2 ${
+                  className={`w-full rounded-xl border bg-white py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:ring-2 ${
                     passwordError
-                      ? 'border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20'
-                      : 'border-slate-700 focus:border-indigo-500 focus:ring-indigo-500/20'
+                      ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                      : 'border-slate-300 focus:border-teal-600 focus:ring-teal-600/20'
                   }`}
                 />
                 <button
@@ -154,7 +154,7 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
                   aria-label={
                     showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                   }
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -164,14 +164,14 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
                 </button>
               </div>
               {passwordError && (
-                <p className="mt-1.5 text-xs text-rose-400">{passwordError}</p>
+                <p className="mt-1.5 text-xs text-rose-600">{passwordError}</p>
               )}
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
@@ -187,12 +187,12 @@ export function LoginPage({ onLogin, onNavigateRegister }: LoginPageProps) {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-800 pt-5 text-center">
-            <p className="text-sm text-slate-400">¿Aún no tienes una cuenta?</p>
+          <div className="mt-6 border-t border-slate-200 pt-5 text-center">
+            <p className="text-sm text-slate-500">¿Aún no tienes una cuenta?</p>
             <button
               type="button"
               onClick={onNavigateRegister}
-              className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-indigo-500/60 hover:bg-indigo-500/10 hover:text-indigo-200"
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800"
             >
               <UserPlus className="h-4 w-4" />
               Crear cuenta nueva
