@@ -1,0 +1,37 @@
+enum InvoiceStatus {
+  PENDING
+  CONFIRMED
+  COMPENSATED
+  PAID
+}
+
+type Invoice {
+  id: ID!
+  propertyId: ID!
+  userId: String!
+  amount: Float!
+  description: String
+  meterReadingId: String
+  status: InvoiceStatus!
+  compensationReason: String
+  createdAt: String!
+  updatedAt: String!
+}
+
+input CreateInvoiceInput {
+  propertyId: ID!
+  amount: Float!
+  description: String
+  meterReadingId: String
+}
+
+type Query {
+  invoices: [Invoice!]!
+  invoiceById(id: ID!): Invoice
+  invoicesByProperty(propertyId: ID!): [Invoice!]!
+}
+
+type Mutation {
+  createInvoice(input: CreateInvoiceInput!): Invoice!
+  markInvoicePaid(id: ID!): Invoice!
+}

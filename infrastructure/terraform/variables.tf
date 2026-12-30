@@ -21,10 +21,28 @@ variable "environment" {
   }
 }
 
-variable "instance_type" {
-  description = "EC2 instance type for running RoomieSmart containers (t3.small in QA, t3.medium in Prod)"
+variable "hub_vpc_cidr" {
+  description = "CIDR block for the Hub VPC (10.10.0.0/16 in QA, 10.20.0.0/16 in Prod)"
   type        = string
-  default     = "t3.small"
+  default     = "10.10.0.0/16"
+}
+
+variable "spoke_vpc_cidr" {
+  description = "CIDR block for the Spoke VPC (10.11.0.0/16 in QA, 10.21.0.0/16 in Prod)"
+  type        = string
+  default     = "10.11.0.0/16"
+}
+
+variable "bastion_instance_type" {
+  description = "EC2 instance type for the public SSH Bastion Host in Hub VPC"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "instance_type" {
+  description = "EC2 instance type for running the 4 RoomieSmart microservices + RabbitMQ/Keycloak/Jaeger in Spoke VPC (t3.medium in QA, t3.large in Prod)"
+  type        = string
+  default     = "t3.medium"
 }
 
 variable "key_name" {
@@ -33,7 +51,7 @@ variable "key_name" {
 }
 
 variable "allowed_ssh_cidr" {
-  description = "CIDR block allowed to connect via SSH (port 22)"
+  description = "CIDR block allowed to connect via SSH (port 22) to the Bastion Host"
   type        = string
   default     = "0.0.0.0/0"
 }
